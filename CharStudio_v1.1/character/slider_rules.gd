@@ -1,7 +1,7 @@
 extends RefCounted
 ## Editor units are points or percentages, except for height in centimeters.
 const DEFAULTS := {
-	"bust":[-100,25], "upper_torso":[-100,100], "calves":[-50,50], "shoulder_width":[-50,50], "arm_thickness":[-50,25],
+	"bust":[-50,50], "upper_torso":[-100,100], "calves":[-50,50], "shoulder_width":[-50,50], "arm_thickness":[-50,25],
 	"waist":[-50,100], "butt":[-100,50], "hips":[-75,50], "thighs":[-25,50],
 	"height_cm":[150,175], "leg_ratio":[-25,25], "rest_drop":[0,200],
 	"motion_strength":[0,1000]}
@@ -12,6 +12,7 @@ var gaps := [null,null,null]
 
 static func domain(key: String) -> Vector2:
 	match key:
+		"bust": return Vector2(-50,50)
 		"height_cm": return Vector2(150,190)
 		"rest_drop": return Vector2(0,200)
 		"motion_strength": return Vector2(0,1000)
@@ -30,7 +31,7 @@ func incident(key: String) -> Array:
 static func num(value: Variant) -> bool:
 	return typeof(value) in [TYPE_FLOAT,TYPE_INT] and is_finite(float(value))
 
-func load_settings(data: Variant) -> bool:
+func load_settings(data: Variant, migrate_bust: bool = false) -> bool:
 	if not data is Dictionary or not data.get("bounds") is Dictionary or not data.get("gaps") is Array:
 		return false
 	var parsed_bounds := {}
@@ -40,6 +41,9 @@ func load_settings(data: Variant) -> bool:
 		if key=="height_cm":hard.x=height_bounds[0]
 		if not b is Array or b.size()!=2 or not num(b[0]) or not num(b[1]):
 			return false
+		# Older shape files may carry the former defaults or wider custom limits.
+		if key=="bust" and migrate_bust and b[0]>=-100 and b[1]<=100 and b[0]<=b[1] and floor(b[0])==b[0] and floor(b[1])==b[1]:
+			b = DEFAULTS.bust if int(b[0]) == -100 and int(b[1]) == 25 else [clampi(int(b[0]),-50,50),clampi(int(b[1]),-50,50)]
 		if b[0]<hard.x or b[1]>hard.y or b[0]>b[1] or floor(b[0])!=b[0] or floor(b[1])!=b[1]:
 			return false
 		parsed_bounds[key]=[int(b[0]),int(b[1])]

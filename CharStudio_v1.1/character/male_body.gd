@@ -26,8 +26,23 @@ func clothing_slots() -> Dictionary:
 
 func profile_defaults() -> Dictionary:
 	var defaults:=STANDARD.duplicate()
-	defaults.merge({"pose":1,"face_shape":0,"eye_shape":2,"hair_color":2,"eye_color":4,"height_cm":175.0,"rest_drop":0.0,"motion_strength":0.0},true)
+	defaults.merge({"pose":1,"face_shape":0,"eye_shape":2,"brow_style":0,"hair_color":2,"eye_color":4,"height_cm":175.0,"rest_drop":0.0,"motion_strength":0.0},true)
 	return defaults
+
+func uses_retro_face() -> bool:
+	return false
+
+func profile_limits(key: String) -> Vector2:
+	if key in ["mouth_shape","makeup_style","light_blush","freckles"]:
+		return Vector2.ZERO
+	if key in ["eye_shape","brow_style","hair_style"]:
+		return Vector2(0,2)
+	if key == "face_shape":
+		return Vector2(0,1)
+	return super(key)
+
+func _arm_shape_value(value: float) -> float:
+	return value
 
 func neutral_height_scale() -> float:
 	return 1.75/1.656900715

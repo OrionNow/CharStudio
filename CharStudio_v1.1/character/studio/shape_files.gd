@@ -32,7 +32,10 @@ func save_shape(path: String) -> Error:
 	var file := FileAccess.open(temp, FileAccess.WRITE)
 	if file == null:
 		return FileAccess.get_open_error()
-	file.store_string(JSON.stringify(body.get_profile(), "\t"))
+	var profile := body.get_profile()
+	if profile.get("body_model","female") == "female":
+		profile["arm_thickness_scale"] = 1
+	file.store_string(JSON.stringify(profile, "\t"))
 	file.flush()
 	var result := file.get_error()
 	file.close()
@@ -53,13 +56,19 @@ func open_shape(path: String) -> Error:
 		return ERR_INVALID_DATA
 	var profile: Dictionary = parsed.data
 	if profile.get("body_model","female")!=body.get_profile().get("body_model","female"): return ERR_INVALID_DATA
+	# Retired female face ID 2 falls back to Original in older saves.
+	if profile.get("body_model","female")=="female" and profile.get("face_shape")==2:
+		profile["face_shape"]=0
 	for slot: String in PSXFemaleBody.CLOTHING:
 		if not profile.has(slot): profile[slot]=PSXFemaleBody.STANDARD[slot]
+	# Older saves selected the jacket but had its crop top baked into the same mesh.
+	if profile.get("body_model","female")=="female" and profile.get("cargo_layers_version",0)==0 and profile.get("top_over")==11 and profile.get("top_under")==0:
+		profile["top_under"]=6
 	var saved_rules := PSXFemaleBody.Rules.new()
-	if profile.has("slider_settings") and not saved_rules.load_settings(profile.slider_settings):
+	if profile.has("slider_settings") and not saved_rules.load_settings(profile.slider_settings,true):
 		return ERR_INVALID_DATA
 	profile["slider_settings"] = saved_rules.config()
-	for key in ["eye_shape","face_shape","calves"]:
+	for key in ["eye_shape","face_shape","calves","brow_style","mouth_shape","makeup_style","light_blush","freckles"]:
 		if not profile.has(key):
 			profile[key]=0 if key=="face_shape" else PSXFemaleBody.STANDARD[key]
 	if not profile.has("shoulder_width"):
@@ -87,6 +96,15 @@ func open_shape(path: String) -> Error:
 		profile["motion_enabled"] = true
 	if typeof(profile.get("motion_enabled")) != TYPE_BOOL:
 		return ERR_INVALID_DATA
+	# Older female presets used indices for a different set of paintings.
+	# Keep the nearest retained eye/brow shape without retaining duplicates.
+	if profile.get("body_model","female")=="female" and profile.get("face_options_version",0)==0:
+		var old_eye: Variant = profile.get("eye_shape",0)
+		var old_brow: Variant = profile.get("brow_style",0)
+		if typeof(old_eye) in [TYPE_FLOAT,TYPE_INT] and float(old_eye) >= 0.0 and float(old_eye) <= 2.0 and floorf(float(old_eye)) == float(old_eye):
+			profile["eye_shape"] = [1,0,1][int(old_eye)]
+		if typeof(old_brow) in [TYPE_FLOAT,TYPE_INT] and float(old_brow) >= 0.0 and float(old_brow) <= 2.0 and floorf(float(old_brow)) == float(old_brow):
+			profile["brow_style"] = [0,0,1][int(old_brow)]
 	for key: String in PSXFemaleBody.STANDARD:
 		if not profile.has(key) or typeof(profile[key]) not in [TYPE_FLOAT, TYPE_INT]:
 			return ERR_INVALID_DATA
@@ -97,8 +115,22 @@ func open_shape(path: String) -> Error:
 		if old_limits and key in ["butt","waist","arm_thickness","leg_ratio"] and absf(n)<=1:
 			n = clampf(n,bounds.x,bounds.y)
 			profile[key] = n
+		# Preserve older shapes and clamp only the bust to 1.5's supported range.
+		if key=="bust" and absf(n)<=1.0:
+			n = clampf(n,bounds.x,bounds.y)
+			profile[key] = n
 		if n<bounds.x or n>bounds.y or (typeof(PSXFemaleBody.STANDARD[key])==TYPE_INT and n!=floor(n)):
 			return ERR_INVALID_DATA
+	# Old female presets used the uncentered display value. Keep their
+	# actual arm fit; a newly saved preset already uses the centered scale.
+	if profile.get("body_model","female") == "female" and profile.get("arm_thickness_scale",0)==0:
+		var arm := PSXFemaleBody.arm_control_from_legacy(float(profile.arm_thickness))
+		var old_arm_bounds: Array = profile.slider_settings.bounds.arm_thickness
+		var standard: Array = PSXFemaleBody.Rules.DEFAULTS.arm_thickness
+		var low := floori(100.0 * PSXFemaleBody.arm_control_from_legacy(float(old_arm_bounds[0])/100.0))
+		var high := ceili(100.0 * PSXFemaleBody.arm_control_from_legacy(float(old_arm_bounds[1])/100.0))
+		profile.slider_settings.bounds.arm_thickness = [standard[0], standard[1]] if old_arm_bounds==standard else [low, high]
+		profile.arm_thickness = arm
 	body.apply_profile(profile)
 	body.reset_motion()
 	return OK

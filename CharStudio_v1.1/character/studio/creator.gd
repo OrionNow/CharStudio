@@ -14,6 +14,7 @@ var stage: Stage
 var files := ShapeFiles.new()
 var sliders: Dictionary = {}
 var bound_fields := {}
+var bound_rows: Array[HBoxContainer] = []
 var range_notice: Label
 var readouts: Dictionary = {}
 var sections := {}
@@ -113,7 +114,7 @@ func _button(value: String, big := false) -> Button:
 	var b := Button.new()
 	b.text = value
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.custom_minimum_size = Vector2(0,40 if big else 34)
+	b.custom_minimum_size = Vector2(0,42 if big else 36)
 	b.add_theme_font_override("font",semibold)
 	b.add_theme_font_size_override("font_size",15 if big else 14)
 	_button_state(b,false)
@@ -121,8 +122,8 @@ func _button(value: String, big := false) -> Button:
 
 func _button_state(b: Button, active: bool) -> void:
 	var normal := _style(ACCENT if active else PAPER, ACCENT if active else LINE, 7)
-	normal.content_margin_left = 15
-	normal.content_margin_right = 15
+	normal.content_margin_left = 10
+	normal.content_margin_right = 10
 	var hover := normal.duplicate() as StyleBoxFlat
 	hover.bg_color = Color("#cfbefd") if active else PALE
 	b.add_theme_stylebox_override("normal",normal)
@@ -232,7 +233,7 @@ func _make_stage(parent: Control) -> void:
 
 func _make_sidebar(parent: Control) -> void:
 	var box:=VBoxContainer.new()
-	box.custom_minimum_size.x=384
+	box.custom_minimum_size.x=392
 	parent.add_child(box)
 	var bar:=HBoxContainer.new()
 	_margin(box,20,20,20,12).add_child(bar)
@@ -245,7 +246,7 @@ func _make_sidebar(parent: Control) -> void:
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus=true
 	box.add_child(scroll)
-	var pad:=_margin(scroll,24,6,25,22)
+	var pad:=_margin(scroll,21,8,23,26)
 	pad.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	for key: String in ["Body","Hair & skin","Clothing","FX"]:
 		var tab:=_button("Looks" if key=="Hair & skin" else key,true)
@@ -279,9 +280,33 @@ func _select_tab(key: String) -> void:
 		sections[id].visible=key==id
 	scroll.scroll_vertical=0
 
+func _section_heading(panel: Control, title: String) -> void:
+	_rule(panel)
+	panel.add_child(_text(title,18,INK,true))
+
 func _make_proportions(panel: VBoxContainer) -> void:
-	panel.add_theme_constant_override("separation",9)
+	panel.add_theme_constant_override("separation",12)
 	panel.add_child(_text("Body shape",24,INK,true))
+	var range_toggle := _button("Show slider limits")
+	range_toggle.toggle_mode = true
+	range_toggle.tooltip_text = "Show the editable minimum, maximum and linked gap for each slider."
+	range_toggle.toggled.connect(func(open: bool) -> void:
+		range_toggle.text = "Hide slider limits" if open else "Show slider limits"
+		_button_state(range_toggle,open)
+		for row in bound_rows:
+			row.visible=open)
+	panel.add_child(range_toggle)
+	if male_base:
+		_section_heading(panel,"Build")
+		var builds:=HBoxContainer.new()
+		builds.add_theme_constant_override("separation",6)
+		panel.add_child(builds)
+		for build_name in ["Lean","Standard","Powerful"]:
+			var button:=_button(build_name)
+			button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			builds.add_child(button)
+			button.pressed.connect(_set_male_build.bind(build_name))
+	_section_heading(panel,"Stature")
 	_make_slider(panel,"height_cm","Height")
 	_make_slider(panel,"leg_ratio","Leg-to-torso ratio")
 	sliders.leg_ratio.tooltip_text="Redistribute length between legs and torso at a fixed height."
@@ -291,28 +316,20 @@ func _make_proportions(panel: VBoxContainer) -> void:
 	ends.add_child(left)
 	ends.add_child(_text("Longer legs",13,MUTED))
 	panel.add_child(ends)
-	_rule(panel)
-	if male_base:
-		var builds:=HBoxContainer.new()
-		panel.add_child(builds)
-		for build_name in ["Lean","Standard","Powerful"]:
-			var button:=_button(build_name)
-			builds.add_child(button)
-			button.pressed.connect(_set_male_build.bind(build_name))
+	_section_heading(panel,"Upper body")
+	_make_slider(panel,"shoulder_width","Shoulder width")
+	_make_slider(panel,"upper_torso","Upper torso width")
+	_make_slider(panel,"arm_thickness","Arm thickness")
+	sliders.arm_thickness.tooltip_text="Adjust upper arm and forearm thickness, tapering toward the wrists."
 	if not male_base:
 		_make_slider(panel,"bust","Bust")
 		_make_slider(panel,"rest_drop","Resting drop")
-	drop_readout=_text("",14,MUTED)
+	drop_readout=_text("",13,MUTED)
 	panel.add_child(drop_readout)
 	drop_readout.visible=not male_base
-	_make_slider(panel,"upper_torso","Upper torso width")
-	_make_slider(panel,"shoulder_width","Shoulder width")
-	_make_slider(panel,"arm_thickness","Arm thickness")
-	sliders.arm_thickness.tooltip_text="Adjust upper arm and forearm thickness, tapering toward the wrists."
-	for id: String in ["waist","butt","hips","thighs","calves"]:
+	_section_heading(panel,"Lower body")
+	for id: String in ["waist","hips","butt","thighs","calves"]:
 		_make_slider(panel,id,"Calf thickness" if id=="calves" else id.capitalize())
-	
-
 
 func _set_male_build(build_name: String) -> void:
 	var factor := -0.70 if build_name=="Lean" else 1.0 if build_name=="Powerful" else 0.0
@@ -321,10 +338,14 @@ func _set_male_build(build_name: String) -> void:
 
 func _make_appearance(panel: VBoxContainer) -> void:
 	panel.add_child(_text("Hair style",24,INK,true))
-	var row:=HFlowContainer.new()
+	var row:=GridContainer.new()
+	row.columns=2
+	row.add_theme_constant_override("h_separation",7)
+	row.add_theme_constant_override("v_separation",7)
 	panel.add_child(row)
-	for i in (3 if male_base else 5):
-		var b:=_button((["Bald","Tousled crop","Side sweep"][i] if male_base else ["Bald","Hair 1","Hair 2","Field sweep","Blunt bob"][i]),true)
+	var names := ["Bald","Tousled crop","Side sweep"] if male_base else ["Bald","Hair 1","Hair 2","Field sweep","Blunt bob","Layered Shag","High Ponytail","Maid Bob","Patrol Bob","Drill Twin Tails","Straight Fringe"]
+	for i in names.size():
+		var b:=_button(names[i],true)
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		b.pressed.connect(stage.body.set_parameter.bind("hair_style",float(i)))
 		row.add_child(b)
@@ -335,15 +356,35 @@ func _make_appearance(panel: VBoxContainer) -> void:
 	_make_palette(color_controls,"hair_color","Hair and brow color",PSXFemaleBody.HAIR)
 	_rule(panel)
 	_make_palette(panel,"skin_color","Skin color",PSXFemaleBody.SKIN)
-	_rule(panel)
-	for key: String in ["face_shape","eye_shape"]:
-		panel.add_child(_text("Face shape" if key=="face_shape" else "Eye shape",16,INK,true))
-		var buttons := HBoxContainer.new()
-		buttons.add_theme_constant_override("separation",6)
+	_section_heading(panel,"Face details")
+	var female_options := {"face_shape":["Original","Lower chin"],
+		"eye_shape":["Rounded","Tapered","Half-lidded","Moe","Rectangular","Angular","Winged","Bright Oval"],
+		"brow_style":["Soft Arch","Straight","Angular Arch","Innocent","Determined","Short"],
+		"mouth_shape":["Neutral","Soft Smile","Slightly Open"],
+		"makeup_style":["None","Soft Liner","Rose Shadow"],
+		"light_blush":["Off","On"],"freckles":["Off","On"]}
+	var male_options := {"face_shape":["Tapered","Square jaw"],"eye_shape":["Almond","Open","Sharp"]}
+	var option_sets := male_options if male_base else female_options
+	var labels := {"face_shape":"Face shape","eye_shape":"Eye shape","brow_style":"Brow shape","mouth_shape":"Mouth shape",
+		"makeup_style":"Makeup","light_blush":"Light blush","freckles":"Freckles"}
+	for key: String in option_sets:
+		if key=="makeup_style":
+			_section_heading(panel,"Face accents")
+		panel.add_child(_text(labels[key],16,INK,true))
+		var options: Array = option_sets[key]
+		var buttons: Container
+		if options.size()>3:
+			var grid := GridContainer.new()
+			grid.columns=3
+			grid.add_theme_constant_override("h_separation",6)
+			grid.add_theme_constant_override("v_separation",6)
+			buttons=grid
+		else:
+			buttons=HBoxContainer.new()
+			buttons.add_theme_constant_override("separation",6)
 		panel.add_child(buttons)
-		var options := ["Original","Lower chin"] if key=="face_shape" else ["Original","Rounded","Angular"]
-		if male_base:
-			options=["Tapered","Square jaw"] if key=="face_shape" else ["Almond","Open","Sharp"]
+		if key=="brow_style":
+			panel.add_child(_text("Brow color matches hair.",13,MUTED))
 		feature_choices[key]=[]
 		for index in options.size():
 			var button := _button(options[index],true)
@@ -355,7 +396,8 @@ func _make_appearance(panel: VBoxContainer) -> void:
 
 func _make_clothing(panel: VBoxContainer) -> void:
 	panel.add_child(_text("Clothing",24,INK,true))
-	panel.add_child(_text("Clothing set",16,INK,true))
+	panel.add_child(_text("Outfit preset",17,INK,true))
+	_style_picker(set_picker)
 	set_picker.add_item("Custom")
 	set_picker.set_item_disabled(0,true)
 	for title: String in stage.body.clothing_sets(): set_picker.add_item(title)
@@ -364,16 +406,17 @@ func _make_clothing(panel: VBoxContainer) -> void:
 	var slots:=stage.body.clothing_slots()
 	for part: String in ["head","top","bottom","feet","hands"]:
 		if not slots.has(part+"_under") and not slots.has(part+"_over"): continue
-		panel.add_child(_text(part.capitalize(),17,INK,true))
+		_section_heading(panel,{"head":"Headwear","top":"Upper body","bottom":"Lower body","feet":"Footwear","hands":"Hands"}[part])
 		for layer: String in ["under","over"]:
 			var slot:=part+"_"+layer
 			if not slots.has(slot): continue
 			var row:=HBoxContainer.new()
 			panel.add_child(row)
-			var label:=_text(layer.capitalize(),14,MUTED)
-			label.custom_minimum_size.x=60
+			var label:=_text("Base layer" if layer=="under" else "Outer layer",13,MUTED)
+			label.custom_minimum_size.x=82
 			row.add_child(label)
 			var choices:=OptionButton.new()
+			_style_picker(choices)
 			for item: String in stage.body.clothing_slots()[slot]:
 				choices.add_item(item)
 				if item=="": choices.set_item_disabled(choices.item_count-1,true)
@@ -382,6 +425,14 @@ func _make_clothing(panel: VBoxContainer) -> void:
 			row.add_child(choices)
 			clothing_fields[slot]=choices
 			choices.item_selected.connect(func(index: int) -> void: stage.body.set_parameter(slot,index))
+
+func _style_picker(picker: OptionButton) -> void:
+	picker.custom_minimum_size.y=40
+	picker.fit_to_longest_item=false
+	picker.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	picker.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	_button_state(picker,false)
+	picker.get_popup().add_theme_constant_override("v_separation",9)
 
 func _make_palette(panel: VBoxContainer,key: String,title: String,colors: Array) -> void:
 	var heading:=HBoxContainer.new()
@@ -400,7 +451,7 @@ func _make_palette(panel: VBoxContainer,key: String,title: String,colors: Array)
 	for i in colors.size():
 		var b:=_button("")
 		b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		b.custom_minimum_size=Vector2(0,50)
+		b.custom_minimum_size=Vector2(0,40)
 		b.tooltip_text=LABELS[key][i]
 		var tint:=Color(colors[i])
 		b.set_meta("color",tint)
@@ -423,7 +474,6 @@ func _make_slider(panel: Control, key: String, title: String) -> void:
 	var value := _text("",15,ACCENT,true)
 	header.add_child(value)
 	readouts[key] = value
-	_make_bound_fields(group,key)
 	var slider := HSlider.new()
 	slider.name = key.capitalize().replace(" ","") + "Slider"
 	var is_height := key == "height_cm"
@@ -432,12 +482,12 @@ func _make_slider(panel: Control, key: String, title: String) -> void:
 	slider.max_value=bounds.y if is_height else 100*bounds.y
 	slider.step=1
 	slider.scrollable = false
-	slider.custom_minimum_size.y=22
+	slider.custom_minimum_size.y=30
 	slider.tooltip_text = "Stature in centimetres" if is_height else title
 	slider.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	var track := _style(LINE,LINE,2,0)
-	track.content_margin_top = 2
-	track.content_margin_bottom = 2
+	track.content_margin_top = 3
+	track.content_margin_bottom = 3
 	slider.add_theme_stylebox_override("slider",track)
 	var fill := track.duplicate() as StyleBoxFlat
 	fill.bg_color = Color("#9383ce")
@@ -446,6 +496,7 @@ func _make_slider(panel: Control, key: String, title: String) -> void:
 	slider.add_theme_icon_override("grabber",knob)
 	slider.add_theme_icon_override("grabber_highlight",knob_hover)
 	group.add_child(slider)
+	_make_bound_fields(group,key)
 	sliders[key] = slider
 	slider.value_changed.connect(func(v: float) -> void:
 		stage.body.set_parameter(key,v if is_height else v/100.0))
@@ -454,6 +505,8 @@ func _make_bound_fields(group: VBoxContainer,key: String) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",6)
 	group.add_child(row)
+	row.visible=false
+	bound_rows.append(row)
 	bound_fields[key]={}
 	for field: String in ["min","max","gap"]:
 		var pair := HBoxContainer.new()
