@@ -1,0 +1,13 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://character/male_body.gd" id="1_body"]
+[ext_resource type="PackedScene" path="res://character/assets/male_body.gltf" id="2_mesh"]
+
+[node name="MaleBody" type="Node3D"]
+script = ExtResource("1_body")
+
+[node name="Geometry" parent="." instance=ExtResource("2_mesh")]
+
+[node name="Outfits" type="Node3D" parent="."]
+
+[editable path="Geometry"]
