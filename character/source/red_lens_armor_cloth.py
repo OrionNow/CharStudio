@@ -63,6 +63,10 @@ def top(o):
     arm=S(raw,44,73)
     cf.cloth_shell(o,(np.maximum(b.y-.988,(arm-.45)*.29),1.423-b.y,207-raw),
                    .009+.004*arm,0,arm_mapped=True)
+    # Body-derived collar backing seals the side of the neck on both head fits.
+    # The short front depth cut avoids covering the jaw.
+    cf.cloth_shell(o,(b.y-1.381,1.449-b.y,.122-abs(b.x),.077+np.clip((1.441-b.y)*2.9,0,.038)-b.z),
+                   .013+.023*rig.smooth(abs(b.x),.052,.097),13)
     cf.ring_piece(o,[(1.399,.014,.067,.069),(1.419,.013,.065,.066),
                      (1.445,.013,.060,.061)],12,13,'torso',False)
 

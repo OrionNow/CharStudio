@@ -19,7 +19,7 @@ PALETTE=dict(suit=(53,49,57),dark=(36,33,41),seam=(37,33,42),trim=(85,77,86),
              cloth=(91,84,97),sole=(33,29,34),pouch=(54,47,56),
              pouchlight=(82,72,79))
 rig.PALETTE.update(PALETTE)
-COL={**PALETTE,"slate":(92,86,99),"slatelo":(76,71,83),"slatehi":(107,99,111),
+COL={**PALETTE,"slate":(83,76,87),"slatelo":(71,64,75),"slatehi":(98,89,101),
      "burgundy":(119,61,72),"visordark":(86,41,53),"visormid":(139,65,79),
      "visorhi":(181,91,102),"cuff":(104,93,103),"dust":(121,103,107),
      "cloak":(58,51,60),"cloak_dark":(42,37,46),"cloak_light":(73,65,74)}
@@ -112,11 +112,10 @@ def atlas(out):
     p([(0,67),(40,84),(81,44),(127,44),(127,52),(80,55),(40,96),(0,82)],'cloak_light')
     r(0,104,127,121,'burgundy');l([(0,105),(127,105)],'cloth',2)
     r(0,122,127,127,'cloak_dark');l([(0,36),(32,45),(46,40)],'trim',1)
-    p,l,r,o=tile(13,'plate')
-    p([(0,0),(33,14),(62,10),(91,13),(127,0),(127,33),(97,24),(65,32),(33,22),(0,32)],'bevel')
-    l([(13,14),(38,32),(63,37),(93,28),(114,13)],'edge',2)
-    l([(20,81),(41,94),(64,90),(92,92),(109,79)],'trim',2)
-    o(25,38,2,'dust');o(101,37,2,'dust');o(62,109,2,'dust')
+    p,l,r,o=tile(13,'cloak')
+    p([(0,15),(33,23),(67,14),(99,25),(127,15),(127,28),(96,35),(67,27),(31,34),(0,26)],'cloak_dark')
+    p([(0,69),(38,78),(65,69),(100,79),(127,70),(127,80),(99,90),(66,80),(39,89),(0,81)],'cloak_dark')
+    l([(1,66),(38,76),(65,67),(100,77),(126,68)],'cloak_light',3)
     p,l,r,o=tile(14,'strap')
     r(2,4,126,26,'edge');l([(1,6),(126,6)],'plate',2)
     for x in (15,42,70,102):
@@ -129,6 +128,11 @@ def atlas(out):
     for k,name in enumerate(('visordark','visormid','visorhi','burgundy','cloak','cloak_dark','cloak_light','slate','cuff','dust')):
         x=384+12*k
         d.rectangle((x,496,x+10,509),fill=COL[name])
+    # Sewn shoulder badge, on its own tiny chart outside clothing swatches.
+    d.rectangle((501,384,511,398),fill=COL['visordark'])
+    d.rectangle((502,385,510,397),fill=COL['burgundy'])
+    d.line((504,389,508,394),fill=COL['dust'])
+    d.line((508,389,504,394),fill=COL['dust'])
     im.save(out/'operator_atlas.png',optimize=True)
 
 CHIPS=('visordark','visormid','visorhi','burgundy','cloak','cloak_dark','cloak_light','slate','cuff','dust')
@@ -362,7 +366,7 @@ def cape(o):
     # Cowl layers around the upright shirt collar; front zipper stays obscured
     # until the cloak is removed. Main shape falls on the wearer's right.
     ring_piece(o,[(1.365,.020,.104,.126),(1.392,.013,.102,.110),(1.407,.004,.093,.097),
-                  (1.444,.006,.072,.073)],12,12,'torso',False)
+                  (1.440,.006,.073,.073)],12,13,'torso',False)
     # Center points are gently cambered to suggest weight; the red diagonal
     # belongs to the same surface, not another clipping decal mesh.
     front=[
@@ -376,12 +380,16 @@ def cape(o):
         [(-.220,1.286,.019),(-.172,1.301,-.103),(-.102,1.324,-.125),(-.015,1.349,-.127),(.077,1.366,-.095),(.125,1.359,-.041),(.145,1.350,.065)],
         [(-.257,1.234,.002),(-.209,1.241,-.108),(-.164,1.269,-.140),(-.095,1.310,-.142),(-.028,1.338,-.134),(.067,1.367,-.094),(.141,1.340,.083)],
         [(-.273,1.157,-.036),(-.219,1.197,-.141),(-.167,1.232,-.155),(-.112,1.275,-.155),(-.039,1.323,-.141),(.052,1.353,-.094),(.143,1.326,.087)],
-        [(-.299,.933,-.101),(-.267,1.049,-.148),(-.198,1.104,-.155),(-.140,1.200,-.149),(-.056,1.280,-.133),(.042,1.335,-.091),(.143,1.317,.072)]]
+        [(-.292,.930,-.079),(-.253,1.066,-.127),(-.187,1.174,-.151),(-.132,1.228,-.148),(-.056,1.280,-.133),(.042,1.335,-.091),(.143,1.317,.072)]]
     def surface(rows,flip=False):
         pp=np.asarray(rows)
         c=pp.shape[1]
-        # Keep the dark-red ribbon at a real fixed distance from the diagonal seam.
-        vals=([0,.23,.54,.84,1] if not flip else [0,.23,.54,.86,1])
+        # Insert a hem UV cross-section following the cloth in world units;
+        # the stripe stays thin even where the cape falls farther on one side.
+        span=pp[-1]-pp[-2]
+        pre=pp[-1]-span*np.clip(.022/np.maximum(np.linalg.norm(span,axis=1),1e-6),.08,.8)[:,None]
+        pp=np.r_[pp[:-1],pre[None],pp[-1:]]
+        vals=[0,.22,.46,.69,.805,1]
         tri=[]
         for i in range(len(pp)-1):
             for j in range(c-1):
@@ -389,12 +397,57 @@ def cape(o):
         xyz=pp.reshape(-1,3)
         uv=rig.tile_uv(12,np.tile(np.linspace(0,1,c),len(pp)),np.repeat(vals,c))
         o.patch(xyz,tri,uv,'cloak',normal_hint=(0,0,-1 if flip else 1))
-    surface(front);surface(rear,True)
+    start=len(o.p)
+    surface(front)
+    armoured_clearance(o,start,len(o.p))
+    surface(rear,True)
     # Join the near edge and cap the left collar so the cloak is never a floating sheet.
-    ring=np.array([front[i][0] for i in range(5)]+[rear[i][0] for i in range(4,-1,-1)])
     for i in range(4):
         p=[front[i][0],front[i+1][0],rear[i][0],rear[i+1][0]]
         o.patch(p,[(0,1,2),(1,3,2)],'cloak_dark','cloak',normal_hint=(-1,0,0))
+
+
+def armoured_clearance(o, start, end):
+    # Sample the same vest geometry at the cape's chest points. Only lift
+    # the front layer where cloth would otherwise sink into the outer vest.
+    # Anchor the separate fit to its own body; keep rear/cowl/hem untouched.
+    fitted=hasattr(o,'fit_p')
+    vest=type(o)(o.b,o.male,o.pairs,'chest_armor') if fitted else Builder(o.b,'chest_armor')
+    webbing_plate(vest)
+    tri=np.asarray(vest.tri)
+    banks=[(o.p,o.d,vest.p,vest.d)]
+    if fitted:banks.append((o.fit_p,o.fit_d,vest.fit_p,vest.fit_d))
+    shifts=('BustMinus','BustPlus')
+    for cloth, morph, shell, shell_morph in banks:
+        p=np.asarray(cloth[start:end]).copy()
+        target=np.asarray(shell)
+        def cover(pos, volume):
+            v=volume[tri]
+            edge=v[:,1:,:2]-v[:,:1,:2]
+            den=edge[:,0,0]*edge[:,1,1]-edge[:,0,1]*edge[:,1,0]
+            ok=np.abs(den)>1e-9
+            v=v[ok];edge=edge[ok];den=den[ok]
+            out=pos[:,2].copy()
+            for i,q in enumerate(pos):
+                if q[1]<1.205 or abs(q[0])>.16 or q[2]<.07:continue
+                x,y=(q[:2]-v[:,0,:2]).T
+                u=(x*edge[:,1,1]-y*edge[:,1,0])/den
+                w=(y*edge[:,0,0]-x*edge[:,0,1])/den
+                good=(u>=-.005)&(w>=-.005)&((u+w)<=1.005)
+                if good.any():
+                    z=v[:,0,2]+u*(v[:,1,2]-v[:,0,2])+w*(v[:,2,2]-v[:,0,2])
+                    taper=min(1,(q[1]-1.205)/.035)
+                    out[i]+=np.clip(z[good].max()+.008-q[2],0,.038)*taper
+            return out
+        base=cover(p,target)
+        for name in shifts:
+            if name not in morph:continue
+            v=np.asarray(morph[name][start:end]).copy()
+            grown=target+np.asarray(shell_morph[name])
+            v[:,2]=cover(p+v,grown)-base
+            morph[name][start:end]=list(v)
+        p[:,2]=base
+        cloth[start:end]=list(p)
 
 def field_top(o):
     b=o.b;x,y,z,r=b.x,b.y,b.z,b.raw;S=rig.smooth; au=abs(x)
@@ -410,14 +463,36 @@ def field_top(o):
     rs=[(1.388,.012,.063,.072),(1.420,.007,.064,.069),(1.449,.008,.060,.065)]
     rows=np.array([[(rx*np.sin(a),yy- (.013*abs(np.sin(a/2)) if i else 0),zc-rz*np.cos(a)) for a in th] for i,(yy,zc,rx,rz) in enumerate(rs)])
     strip(o,rows,1,'torso',reverse=True)
-    # Muted burgundy outer sleeve field patch, with no printed text.
+    # Keep the squared, stitched badge on the sleeve's *side* plane.
     for sg in (-1,1):
-        x0=sg*.197;w=.045;cy=1.250
-        oval=rig.octagon(x0,cy,w,.048,.12)
-        anchors=b.anchors(oval,"shoulder",False)
-        f=np.asarray([a[0] for a in anchors]); ww=np.asarray([a[1] for a in anchors])
-        xyz=np.c_[oval,np.einsum('ij,ijv->iv',ww,b.p[f])[:,2]+.024]
-        o.append(xyz,swatch('burgundy',len(xyz)),rig.fan(len(xyz)),f,ww,np.zeros(len(xyz)))
+        center=b.p[b.t].mean(axis=1)
+        faces=b.t[(center[:,0]*sg>.125)&(center[:,0]*sg<.259)&(center[:,1]>1.19)]
+        yz=b.p[faces][:,:,[2,1]]
+        mats=np.transpose(yz[:,1:]-yz[:,:1],(0,2,1))
+        valid=np.abs(np.linalg.det(mats))>1e-9
+        yz,faces,mats=yz[valid],faces[valid],np.linalg.inv(mats[valid])
+        points=np.array([(-.023,1.239),(.021,1.237),(.022,1.284),(-.021,1.286),(-.001,1.262)])
+        src=[];w=[];p=[]
+        for q in points:
+            a=np.einsum('nij,nj->ni',mats,q-yz[:,0])
+            a=np.c_[1-a.sum(axis=1),a]
+            depths=sg*np.sum(a*b.p[faces,0],axis=1)
+            good=np.flatnonzero(a.min(1)>=-.00001)
+            if len(good):
+                i=good[np.argmax(depths[good])]
+            else:
+                a=np.maximum(a,0);a/=a.sum(axis=1,keepdims=True)
+                approx=np.einsum('ni,nic->nc',a,yz)
+                i=(np.square(approx-q).sum(axis=1)-.00001*depths).argmin()
+            anchor=a[i]@b.p[faces[i]]
+            # Match the padded shell with a 2–3 mm sewing allowance.
+            lifted=.012+.013*rig.smooth(a[i]@b.raw[faces[i]],65,97)
+            p.append((anchor[0]+sg*lifted,q[1],q[0]))
+            src.append(faces[i]);w.append(a[i])
+        p=np.asarray(p);idx=np.array(((0,1,4),(1,2,4),(2,3,4),(3,0,4)))
+        if np.cross(p[1]-p[0],p[2]-p[0])[0]*sg<0:idx=idx[:,::-1]
+        uv=np.array(((502,397),(510,397),(510,385),(502,385),(506,391)))/512
+        o.append(p,uv,idx,np.asarray(src),np.asarray(w),np.zeros(len(p)))
 
 def field_bottom(o):
     b=o.b;x,y,z,r=b.x,b.y,b.z,b.raw;S=rig.smooth;a=abs(x)

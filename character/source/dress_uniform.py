@@ -354,16 +354,18 @@ PARTS={'hat':hat,'top':jacket,'bottom':skirt,'socks':socks,'underwear_top':shirt
 
 def main():
     for d in (SHARED,FEMALE,MALE):d.mkdir(parents=True,exist_ok=True)
-    paint()
+    import sys
+    female_fit_only=sys.argv[1:]==["female_fit"]
+    if not female_fit_only: paint()
     f=Body(mesh(read(ASSETS,'female_body')))
     m=Body(mesh(read(ASSETS,'male_body')))
-    import sys
     if sys.argv[1:]==['male_trousers']:
         male_trousers(m)
         return
     pairs=surface_pairs(f,m)
     for slot,make in PARTS.items():
-        if len(sys.argv)>1 and slot not in sys.argv[1:]: continue
+        if female_fit_only and slot!="top": continue
+        if not female_fit_only and len(sys.argv)>1 and slot not in sys.argv[1:]: continue
         o=Pair(f,m,pairs,slot)
         make(o)
         _,a,tri,morph=o.finish()
@@ -371,12 +373,23 @@ def main():
         _,at,inv=np.unique(np.round(cols,6),axis=0,return_index=True,return_inverse=True)
         original={k:v[at].astype(np.float32) for k,v in a.items()}
         faces=inv[tri]
+        if slot=='top':
+            # Bust -100 and raised chest can just kiss the female armhole
+            # at shortest height. Small local seam ease leaves the outer
+            # silhouette and the matching male cut unchanged.
+            p0=original['POSITION']
+            x,y,z=p0.T
+            mask=(rig.smooth(abs(x),.064,.092)*(1-rig.smooth(abs(x),.126,.155))
+                *rig.smooth(y,1.19,1.239)*(1-rig.smooth(y,1.287,1.33))
+                *rig.smooth(z,.01,.05))
+            p0[:,2]+=.013*mask
+            original['NORMAL']=fitted_normals(p0,faces,original['NORMAL']).astype(np.float32)
         p=np.asarray(o.fit_p)[at]
         male={**original,'POSITION':p.astype(np.float32),'NORMAL':fitted_normals(p,faces,original['NORMAL']).astype(np.float32)}
         fd={k:{'POSITION':v['POSITION'][at]} for k,v in morph.items() if np.max(abs(v['POSITION'][at]))>4e-5}
         md={k:{'POSITION':np.asarray(v)[at]} for k,v in o.fit_d.items() if np.max(abs(np.asarray(v)[at]))>4e-5}
         fits=[(FEMALE,original,fd)]
-        if slot!='bottom': fits.append((MALE,male,md))
+        if slot!='bottom' and not female_fit_only: fits.append((MALE,male,md))
         for out,attr,shapes in fits:
             emit(out,slot,[(slot,attr,faces,shapes)],atlas=True)
             finish_material(out,slot,'../dress_uniform_shared/'+ATLAS)

@@ -17,7 +17,7 @@ COL=dict(graphite=(53,48,55), dark=(41,37,45), edge=(48,41,49), seam=(45,40,49),
          trim=(72,64,73), slate=(101,93,103), slatehi=(125,114,120), soft=(77,69,77),
          light=(109,99,103), highlight=(129,116,120), steel=(158,145,144),
          burg=(104,59,70), burghi=(124,74,82), burglo=(76,48,59),
-         pouch=(52,46,54), pouchlid=(69,58,64), knee=(92,81,84))
+         pouch=(56,50,58), pouchlid=(76,64,69), knee=(112,103,109))
 TILES=('graphite','graphite','graphite','graphite','graphite','graphite','light','burg','pouch',
        'dark','pouch','knee','soft','burg','slate','graphite')
 
@@ -33,9 +33,9 @@ def paint(out):
         def l(points,c,w=2):d.line([(x+a,y+b) for a,b in points],fill=COL[c],width=w,joint='curve')
         def r(a,b,c,t,k):d.rectangle((x+a,y+b,x+c,y+t),fill=COL[k])
         if i in (0,1):
-            p([(0,0),(127,0),(127,40),(91,30),(64,26),(33,30),(0,40)],'slate')
+            p([(0,0),(127,0),(127,33),(91,28),(64,26),(33,28),(0,33)],'slate')
             p([(0,0),(127,0),(127,12),(92,13),(63,6),(32,13),(0,12)],'slatehi')
-            p([(0,31),(32,23),(64,19),(96,23),(127,31),(127,39),(96,32),(64,28),(32,32),(0,39)],'burg')
+            p([(0,25),(32,22),(64,19),(96,22),(127,25),(127,34),(96,31),(64,28),(32,31),(0,34)],'burg')
             l([(4,43),(32,35),(64,31),(95,35),(123,43)],'seam')
             r(0,117,127,127,'dark')
             if i==0:
@@ -99,23 +99,27 @@ def jacket(o):
     arms=S(r,49,76)
     fold1=S(r,76,91)*(1-S(r,95,104))
     fold2=S(r,99,110)*(1-S(r,112,125))
-    ease=.022+.006*arms+.010*fold1+.011*fold2
+    # Soft tailored jacket: more room at the zipper and under the bust,
+    # reduced flare at the sleeve cuffs and carefully overlapped layering.
+    central=(1-S(abs(x),.058,.133))*S(z,.012,.101)
+    chest=S(y,1.082,1.155)*(1-S(y,1.240,1.311))
+    ease=.020+.004*arms+.007*fold1+.008*fold2+.010*central*chest
     # Shallow, narrow V, continuous standing collar elsewhere.
-    entry=abs(x)-np.clip((y-1.302)*.70,0,.11)
+    entry=abs(x)-np.clip((y-1.279)*.55,0,.073)
     entry=np.maximum(entry,.024-z)
     builder.cloth_shell(o,(np.maximum(y-1.004,(arms-.46)*.3),1.402-y,139-r,entry),ease,0,arm_mapped=True)
-    builder.cloth_shell(o,(r-120,145-r,abs(x)-.210),.038,tile=6,plate_wrap=(120,145))
-    th=np.linspace(-2.54,2.54,11)
+    builder.cloth_shell(o,(r-123,144-r,abs(x)-.210),.032,tile=6,plate_wrap=(123,144))
+    th=np.linspace(-2.54,2.54,13)
     rows=[]
-    for i,(yy,zc,rx,rz) in enumerate([(1.380,.013,.071,.074),(1.416,.013,.069,.066),(1.442,.013,.067,.062)]):
+    for i,(yy,zc,rx,rz) in enumerate([(1.379,.012,.069,.070),(1.408,.012,.068,.064),(1.430,.012,.067,.062)]):
         # Collar stands tallest at back; curls outward just off the front opening.
         rows.append([(rx*np.sin(a),yy-(.040*abs(np.sin(a/2))**3),zc-rz*np.cos(a)) for a in th])
     builder.strip(o,np.asarray(rows),9,'torso',reverse=True)
     # Chest pockets are sewn on (detachable external thigh packs are Legs).
     for s in (-1,1):
         o.panel(rig.octagon(s*.075,1.211,.082,.091,.12,lean=s*.009),'torso',
-                8,rise=.0035,wall=.004,gap=.024,bevel=.92,soft=.001,guard=False)
-    o.panel(rig.octagon(.076,1.276,.063,.023,.10),'torso',12,rise=.005,wall=.004,gap=.032,bevel=.92,soft=.001)
+                8,rise=.006,wall=.004,gap=.029,bevel=.92,soft=.001,guard=False)
+    o.panel(rig.octagon(.076,1.267,.056,.016,.10),'torso',12,rise=.005,wall=.004,gap=.032,bevel=.92,soft=.001)
     # Sleeve patches reuse a tightly surface-anchored arm mapping.
     from comms_operator_cloth import add_sleeve_badge
     for side in (-1,1):
@@ -124,16 +128,16 @@ def jacket(o):
         # This jacket has extra ease over the proven Comms badge anchor.
         # Move only the badge out and slightly down so the applique clears folds.
         for i in range(before,len(o.p)):
-            o.p[i][0]+=side*.020
-            o.fit_p[i][0]+=side*.021
+            o.p[i][0]+=side*.013
+            o.fit_p[i][0]+=side*.014
 
 
 def pants(o):
     b=o.b;x,y,z=b.x,b.y,b.z;S=rig.smooth
-    calves=S(y,.204,.273)*(1-S(y,.367,.411))
+    calves=S(y,.194,.264)*(1-S(y,.358,.449))
     knee=S(y,.422,.473)*(1-S(y,.564,.607))
     upper=S(y,.59,.683)*(1-S(y,.78,.91))
-    ease=.017+.026*calves+.008*knee+.007*upper
+    ease=.017+.021*calves+.009*knee+.008*upper
     builder.cloth_shell(o,(y-.188,1.042-y,.206-abs(x)),ease,tile=4)
     # Left thigh strap is assigned to Bottom, not part of the detachable cases.
     # Its long silver strip lies medial to the wearer's left-side electronics case.
@@ -143,11 +147,11 @@ def pants(o):
 
 def side_utility_case(o,s):
     # Same parts repurposed in exact mirror so both outer thigh views match.
-    yz=rig.octagon(.096,.736,.124,.200,.13,lean=-.001)
-    front=np.c_[s*(.199-.65*(yz[:,0]-.096)),yz[:,1],yz[:,0]+.012]
+    yz=rig.octagon(.094,.737,.111,.212,.092,lean=-.001)
+    front=np.c_[s*(.190-.58*(yz[:,0]-.094)),yz[:,1],yz[:,0]+.012]
     u=(yz[:,0]-yz[:,0].min())/np.ptp(yz[:,0]);v=(yz[:,1].max()-yz[:,1])/np.ptp(yz[:,1])
     inset=front.mean(0)+(front-front.mean(0))*.93
-    back=front.copy();back[:,0]-=s*.058;back[:,2]-=.028
+    back=front.copy();back[:,0]-=s*.050;back[:,2]-=.023
     o.patch(inset,rig.fan(len(front)),rig.tile_uv(10,u,v),'legs',(s,0,0))
     for j in range(len(front)):
         k=(j+1)%len(front)
@@ -160,7 +164,7 @@ def legs(o):
     b=o.b;x,y=b.x,b.y
     builder.cloth_shell(o,(y-.469,.537-y,abs(x)-.025,.188-abs(x)),.033,tile=9)
     for s in (-1,1):
-        o.panel(rig.octagon(s*.090,.511,.103,.155,.16),'legs',11,rise=.023,wall=.014,
+        o.panel(rig.octagon(s*.092,.511,.113,.160,.17),'legs',11,rise=.023,wall=.014,
                 gap=.034,bevel=.83,soft=.0010,guard=True)
         side_utility_case(o,s)
 
@@ -168,8 +172,7 @@ PARTS={'top':jacket,'bottom':pants,'legs':legs}
 
 def build_pair(female_ground,male_ground,paired,slot,make):
     obj=Anchored(female_ground,male_ground,paired,slot)
-    # Comms source is the only palette customized here. Preserve pre-existing
-    # builder swatch locations so one atlas can be shared by both body fits.
+    # Preserve pre-existing swatch locations for the shared atlas.
     make(obj)
     _,a,tri,morph=obj.finish()
     cols=np.column_stack([*a.values(),*(d['POSITION'] for d in morph.values())])

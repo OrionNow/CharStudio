@@ -113,7 +113,7 @@ def paint(out):
             l([(13,18),(112,19),(112,108)],'steel',4)
     atlas.save(out/PAINT,optimize=True)
 
-def add_sleeve_badge(o, sign):
+def add_sleeve_badge(o, sign, gap=.026):
     # Take the outer surface at each point of the patch in the side
     # plane so the cloth follows arm thickness and both idle shoulder cuts.
     b=o.b; P=b.p; C=b.t; y=b.y; x=b.x
@@ -139,7 +139,7 @@ def add_sleeve_badge(o, sign):
             i=(((closest-q)**2).sum(1)-.00005*depth.clip(0,.35)).argmin();w=safe[i]
         anchors.append(w);tri.append(yfaces[i])
     src=np.asarray(tri);w=np.asarray(anchors)
-    p=np.c_[np.einsum('ni,ni->n',w,P[src,0])+sign*.026,points[:,1],points[:,0]]
+    p=np.c_[np.einsum('ni,ni->n',w,P[src,0])+sign*gap,points[:,1],points[:,0]]
     n=np.cross(p[1]-p[0],p[2]-p[0]);idx=rig.fan(len(p))
     if n[0]*sign<0:idx=np.asarray(idx)[:,::-1]
     o.append(p,rig.tile_uv(7,(points[:,0]+.036)/.067,(1.31-points[:,1])/.065),idx,src,w,np.zeros(len(p)))
@@ -151,22 +151,24 @@ def shirt(o):
     # narrow waist, geometric charcoal sleeves and thick fold over each elbow.
     fold1=S(r,80,105)*(1-S(r,107,119))
     fold2=S(r,108,125)*(1-S(r,127,142))
-    pad=.010+.010*arms+.009*fold1+.006*fold2
-    builder.cloth_shell(o,(np.maximum(y-.985,(arms-.46)*.32),1.408-y,143-r),pad,0,arm_mapped=True)
+    pad=.012+.010*arms+.007*fold1+.005*fold2
+    builder.cloth_shell(o,(np.maximum(y-.985,(arms-.46)*.32),1.432-y,143-r),pad,0,arm_mapped=True)
     builder.cloth_shell(o,(r-124,148-r,abs(x)-.214),.027,tile=6,plate_wrap=(124,148))
     th=np.linspace(-2.945,2.945,13)
     rows=[]
-    for i,(yy,zc,rx,rz) in enumerate([(1.382,.010,.066,.068),(1.412,.012,.063,.064),(1.443,.011,.061,.064)]):
+    for i,(yy,zc,rx,rz) in enumerate([(1.365,.010,.100,.089),(1.403,.012,.084,.075),(1.426,.012,.068,.069),(1.443,.011,.061,.064)]):
         rows.append([(rx*np.sin(a),yy- (.014*abs(np.sin(a/2)) if i else 0),zc-rz*np.cos(a)) for a in th])
     builder.strip(o,np.array(rows),1,'torso',reverse=True)
-    for s in (-1,1):add_sleeve_badge(o,s)
+    for s in (-1,1):add_sleeve_badge(o,s,.035)
 
 def pants(o):
     b=o.b;x,y,z=b.x,b.y,b.z;S=rig.smooth
-    calves=(S(y,.220,.307)*(1-S(y,.357,.416)))
+    calves=(S(y,.216,.276)*(1-S(y,.376,.450)))
+    calf_fold=(S(y,.231,.262)*(1-S(y,.286,.316)))
+    upper_fall=S(y,.562,.632)*(1-S(y,.777,.855))
     knee=S(y,.427,.471)*(1-S(y,.546,.602))
     knee_fold=S(y,.400,.436)*(1-S(y,.455,.477))
-    ease=.012+.027*calves+.009*knee+.011*knee_fold
+    ease=.014+.018*calves+.009*calf_fold+.010*upper_fall+.011*knee+.009*knee_fold
     builder.cloth_shell(o,(y-.217,1.052-y,.207-abs(x)),ease,tile=4)
     # One low-profile sewn charcoal slate pocket on the wearer's left only.
     o.panel(rig.octagon(.151,.744,.078,.133,.13),'legs',13,rise=.014,wall=.008,gap=.016,bevel=.84,soft=.001,guard=True)

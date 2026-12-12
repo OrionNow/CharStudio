@@ -182,23 +182,23 @@ def harness():
     front=[(-.077,1.300),(-.044,1.309),(.044,1.309),(.077,1.300),
            (.107,1.256),(.086,1.218),(.074,1.163),(.049,1.158),
            (-.049,1.158),(-.074,1.163),(-.086,1.218),(-.107,1.256)]
-    back=[(-.065,1.310),(-.043,1.322),(.043,1.322),(.065,1.310),
-          (.093,1.270),(.075,1.229),(.069,1.211),(.045,1.219),
-          (-.045,1.219),(-.069,1.211),(-.075,1.229),(-.093,1.270)]
+    back=[(-.067,1.311),(-.045,1.322),(.045,1.322),(.067,1.311),
+          (.098,1.266),(.078,1.208),(.069,1.176),(.045,1.184),
+          (-.045,1.184),(-.069,1.176),(-.078,1.208),(-.098,1.266)]
 
     def plate(poly, s):
         vec=np.array([0,0,s])
-        base=np.c_[poly,np.full(len(poly),s*.024)]
+        base=np.c_[poly,np.full(len(poly),s*(.024 if s>0 else .022))]
         core=np.asarray(poly).mean(axis=0)
-        top=np.c_[core+(np.asarray(poly)-core)*.91,np.full(len(poly),s*.035)]
+        top=np.c_[core+(np.asarray(poly)-core)*.91,np.full(len(poly),s*(.034 if s>0 else .029))]
         for k in range(len(poly)):
             j=(k+1)%len(poly)
             guide=np.r_[((base[k]+base[j])*.5)[:2]-core,.055*s]
             m.face([base[k],base[j],top[j],top[k]],"bevel",guide)
         # Full row edges connect exactly: plate break and central polished face.
-        mid_top=np.asarray([[x,y,s*.047] for x,y in
+        mid_top=np.asarray([[x,y,s*(.041 if s>0 else .035)] for x,y in
                             ([(-.061,1.251),(-.050,1.271),(.050,1.271),(.061,1.251),(.049,1.213),(-.049,1.213)]
-                             if s>0 else [(-.051,1.267),(-.045,1.286),(.045,1.286),(.051,1.267),(.048,1.241),(-.048,1.241)])])
+                             if s>0 else [(-.051,1.267),(-.045,1.286),(.045,1.286),(.051,1.267),(.048,1.208),(-.048,1.208)])])
         d0,d1,d2,d3,d4,d5=mid_top
         for points,ink in [
             ([top[0],top[1],top[2],top[3],d2,d1],"light" if s>0 else "plate"),
@@ -209,12 +209,12 @@ def harness():
         ]: m.face(points,ink,vec)
         # Rivet heads sit over the front surface. Raster paint preserves a small head silhouette without round bolts.
         for i in (0,1,2,3,4,6,7,8,9,11):
-            p=top[i]*.90+np.r_[core,s*.047]*.10
-            p[2]+=s*.0042
+            p=top[i]*.90+np.r_[core,s*(.041 if s>0 else .035)]*.10
+            p[2]+=s*.003
             rr=.0027
             m.face([p+[rr,0,0],p+[0,rr,0],p+[-rr,0,0],p+[0,-rr,0]],"rivet",vec)
         if s<0:
-            p=[(-.029,1.296,s*.052),(.029,1.296,s*.052),(.029,1.280,s*.052),(-.029,1.280,s*.052)]
+            p=[(-.029,1.296,s*.040),(.029,1.296,s*.040),(.029,1.280,s*.040),(-.029,1.280,s*.040)]
             m.panel(p,vec,"left",gap=.002,bevel_size=.90)
     plate(front,1)
     plate(back,-1)
@@ -222,11 +222,11 @@ def harness():
     # Shoulder straps bridge front and back across a true top surface.
     for s in (-1,1):
         m.ribbon([(s*.067,1.295,.026),(s*.082,1.326,.027),(s*.102,1.354,.026),
-                  (s*.109,1.375,.0),(s*.101,1.356,-.027),(s*.087,1.329,-.025),
-                  (s*.069,1.306,-.026)], [.034]*7,.004,"band")
+                  (s*.108,1.377,.0),(s*.101,1.356,-.027),(s*.087,1.329,-.025),
+                  (s*.069,1.306,-.023)], [.034]*7,.004,"band")
         # Two narrow flank bands meet their plate edges instead of floating as pouches.
         for y in (1.191,1.219):
-            m.ribbon([(s*.074,y,.024),(s*.103,y+.001,.024),(s*.126,y+.008,.0),
+            m.ribbon([(s*.074,y,.024),(s*.103,y+.001,.024),(s*.119,y+.008,.0),
                       (s*.096,y+.017,-.024),(s*.068,y+.028,-.024)], [.018]*5,.004,"band")
         for zsign,b_y in ((1,1.320),(-1,1.325)):
             # Buckle outline remains readable at native pixel scale.
@@ -280,7 +280,7 @@ def fit_harness(p, body, sex, plate_end):
               np.clip((1.248-y)/.014,0,1)) * (1-ang*.24)
         if y>1.358 and not is_plate:
             clearance=np.clip((y-1.348)/.024,0,1)
-            y+=.007*clearance
+            y+=.003*clearance
             ang*=1-clearance
         q=np.array([x,y])
         a=sample(bp,bt,q,direction)
@@ -326,7 +326,13 @@ def fit_harness(p, body, sex, plate_end):
                 mean_ids,mean_w=ids,ww
                 mid=sample(bp,bt,[abs(x)*.44,y],direction)
                 if mid is not None: _,mean_ids,mean_w=mid
-                shift[2]=.45*shift[2]+.55*(mean_w@body[3][k]["POSITION"][mean_ids])[2]
+                center_delta=(mean_w@body[3][k]["POSITION"][mean_ids])
+                shift[2]=.45*shift[2]+.55*center_delta[2]
+                if k.startswith("Bust"):
+                    # Armor stays near the same height/width while its anchors
+                    # follow the chest's depth. Don't inflate it like cloth.
+                    shift[0]*=.22
+                    shift[1]*=.31
             v[i]=shift
     return fitted, {k:{"POSITION":v} for k,v in all_targets.items() if np.max(np.abs(v))>1e-7}
 
