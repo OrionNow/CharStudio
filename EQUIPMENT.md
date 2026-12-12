@@ -1,6 +1,8 @@
 # Equipment inventory prototype
 
-Open the root Godot project and select **Inventory** in the header. Choose **Outfits** or an equipment slot in the left category list. The middle pane contains **Current** and **Legacy** tile grids. The right pane is the live, orbitable model. In a graphical session, item thumbnails are lazily rendered and cached using the same fitted model with the item selected; no third-party images are used.
+Select **Inventory** in the left panel. Choose **Outfits** or a slot, then **Current** or **Legacy**. Press **Ctrl+F** to search the selected collection. **Esc** clears the filter. Use **Unequip** above the grid to remove the item in the selected slot. Use **Ctrl+Z** to undo a change and **Ctrl+Shift+Z** to redo it.
+
+The model stays on the right when you switch tabs. Drag to orbit, right-drag to pan and scroll to zoom at the pointer. Choose a body region above the preview to frame it. Double-click the model to restore that framing. The inventory renders and caches thumbnails from the fitted model.
 
 On the female base, choose **Outfits → Legacy → Laboratory** or **Casual Hoodie** to equip a complete look. Switching presets clears unrelated gear from the previous outfit. **Nothing** is available for both bases and restores only the default underwear, without changing body or appearance.
 

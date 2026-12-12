@@ -14,6 +14,10 @@ var viewport_3d: SubViewport
 var yaw := 0.0
 var elevation := 3.5
 var zoom := 1.0
+var _region := 0
+# Fraction of stature at the center and the zoom for each framing preset.
+const FRAMES := [Vector2(.50, 1), Vector2(.888, 3.5), Vector2(.67, 1.85),
+	Vector2(.29, 1.65), Vector2(.10, 3.2)]
 var pan := Vector2.ZERO
 static var effects := {"pixel_grid":false,"palette":false,"dither":false,"key_light":false,"rim_light":false}
 var grade:=ShaderMaterial.new()
@@ -118,7 +122,7 @@ func _update_camera() -> void:
 	if not is_instance_valid(camera):
 		return
 	var stature := float(body.get_profile().height_cm) * 0.01
-	var target := Vector3(0.0, stature * 0.5, 0.018)
+	var target := Vector3(0.0, stature * FRAMES[_region].x, 0.018)
 	var a := deg_to_rad(yaw)
 	var e := deg_to_rad(elevation)
 	camera.position = target + Vector3(sin(a)*cos(e), sin(e), cos(a)*cos(e)) * 3.6
@@ -137,20 +141,32 @@ func set_view(name: String) -> void:
 	view_changed.emit(name)
 
 func center() -> void:
+	focus_region(0)
+
+func focus_region(index: int) -> void:
+	_region = index
 	pan = Vector2.ZERO
-	zoom = 1.0
+	zoom = FRAMES[index].y
 	_update_camera()
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
 		if button.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			if button.double_click:
+				focus_region(_region)
+				accept_event()
+				return
 			_dragging = button.pressed
 			mouse_default_cursor_shape = Control.CURSOR_MOVE if _dragging else Control.CURSOR_DRAG
 			accept_event()
 		elif button.pressed and button.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			var factor := 1.085 if button.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0 / 1.085
-			zoom = clampf(zoom * factor, 0.72, 3.5)
+			var before := camera.size
+			zoom = clampf(zoom * factor, 0.72, 4.5)
+			# Anchor the point under the cursor throughout the zoom.
+			var cursor := (button.position - size * .5) / maxf(1, size.y)
+			pan += Vector2(cursor.x, -cursor.y) * (before - 2.08 / zoom)
 			_update_camera()
 			accept_event()
 	elif event is InputEventMouseMotion and _dragging:

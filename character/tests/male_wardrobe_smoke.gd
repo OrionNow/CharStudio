@@ -25,7 +25,7 @@ func _run() -> void:
 	var skin := body.get_node("Geometry/MaleBody") as MeshInstance3D
 	var mat := skin.material_override as ShaderMaterial
 	check(body.clothing_sets().size()==6,"Five uniforms plus boxer baseline in runtime catalog")
-	check(studio.equipment.archived_presets.size()==6 and studio.equipment.items_for("top","legacy").is_empty(), "Uniforms archived and unmapped in the studio")
+	check(studio.equipment.outfits_for("legacy").size()==6 and not studio.equipment.items_for("top","legacy").is_empty(), "Legacy uniforms available in the studio")
 	for i: int in NAMES.size():
 		var name_: String = NAMES[i]
 		body.apply_profile({"height_cm":175.0,"pose":1,"waist":0.0,"hips":0.0,"thighs":0.0,"shoulder_width":0.0,"hair_style":2})
@@ -34,7 +34,8 @@ func _run() -> void:
 		var expected_top := 3 if i==0 else (4 if i==4 else 0)
 		check(p.top_under==expected_top and p.bottom_under==1,name_+": selected base layers")
 		check(int(mat.get_shader_parameter("top_under"))==expected_top,name_+": base top reaches body shader")
-		check(not studio.equipment.archived_presets[name_].mapped,name_+": archived preset stays unmapped")
+		var preset: Dictionary = studio.equipment.outfits_for("legacy")[name_]
+		check(preset.mapped and not preset.items.is_empty(), name_+" available in Inventory")
 		for slot: String in ["top_over","bottom_over","feet_over"]:
 			check(body.equipped_meshes.has(slot),name_+": independent "+slot)
 			if not body.equipped_meshes.has(slot):
