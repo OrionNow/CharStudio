@@ -26,6 +26,14 @@ On the female base, choose **Outfits → Legacy → Laboratory** or **Casual Hoo
 | Blue-striped bra | Underwear Top (hidden under the hoodie) |
 | Blue-striped panties | Underwear Bottom |
 
+### Additional Legacy outfits
+
+| Outfit | Slot assignments |
+| --- | --- |
+| Mechanic | Coveralls with built-in gloves (Top + Bottom + Hands); work boots (Shoes) |
+| Field Fatigues | Field jacket (Top), cargo trousers (Bottom), fingerless gloves (Hands), combat boots (Shoes) |
+| Parade Officer | Peaked cap (Hat), belted tunic with skirt (Top + Bottom + Waist), compression shorts (Underwear Bottom), thigh-highs (Socks), parade boots (Shoes) |
+
 ### Coat coverage
 
 The lab coat covers Top and Bottom. The lab dress already has a compatible fit. Casual Hoodie and Casual Shorts automatically use fitted under-coat variants, keeping their original silhouettes when the coat comes off. A new item in a covered slot remains equipped but is hidden until it has an approved fit. The rule does not affect socks or shoes.
@@ -40,7 +48,7 @@ Outerwear resolves ahead of armor and accessories, then clothing, then base laye
 
 - **Occupied by** means one garment uses multiple slots. Both rows show the same equipped item's details. Replacing any occupied slot names the displaced garment and all its slots.
 - **Hidden by** means the item remains equipped and comes back when the blocking piece is removed. The lab dress hides the underlying sports bra and boyshorts while fitted.
-- Only Laboratory, Casual Hoodie, and the base underwear are mapped. Other legacy items and presets are retained in the archive. The Current catalog is intentionally empty.
+- Only the five outfits listed here and base underwear are mapped. Other legacy items and presets are retained in the archive. The Current catalog is intentionally empty.
 
 ## Mapping the wardrobe
 

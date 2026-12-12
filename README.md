@@ -49,4 +49,4 @@ Standing Idle blinks on both bases using the Mech Game eyelid effect. A-pose and
 
 ## Equipment prototype branch
 
-See [Equipment inventory](EQUIPMENT.md) for the paper-doll inventory and mapping workflow. The counts above describe the retained legacy catalog; only base underwear, Laboratory, and Casual Hoodie are mapped and selectable on this branch.
+See [Equipment inventory](EQUIPMENT.md) for the paper-doll inventory and mapping workflow. The counts above describe the retained legacy catalog; base underwear and five Legacy outfits are mapped and selectable on this branch: Laboratory, Casual Hoodie, Mechanic, Field Fatigues and Parade Officer.

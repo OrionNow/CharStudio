@@ -27,10 +27,10 @@ func _run() -> void:
 	check(e.catalog.size() == 54 and e.archived_presets.size() == 13, "Female archive includes all wardrobe and presets")
 	check(e.equipped.size() == 2 and "Sports bra" in inv.rows["underwear_top"].tooltip_text
 		and "Boyshorts" in inv.rows["underwear_bottom"].tooltip_text, "Female default underwear")
-	check(e.items_for("top", "legacy") == ["legacy/female/bottom_over/3", "legacy/female/top_over/7"] and not e.equip("legacy/female/top_over/8"),
-		"Only the mapped dress and hoodie appear under Top")
-	check(inv.selection == "outfits" and inv.category == "legacy" and inv.grid.get_child_count() == 3,
-		"Initially show Nothing and both mapped outfits")
+	check(e.items_for("top", "legacy").size() == 5 and not e.equip("legacy/female/top_over/8"),
+		"Only five mapped preset pieces appear under Top")
+	check(inv.selection == "outfits" and inv.category == "legacy" and inv.grid.get_child_count() == 6,
+		"Initially show Nothing and the five mapped outfits")
 	inv.tile_state["outfit/Laboratory"].button.pressed.emit()
 	var profile: Dictionary = female.stage.body.get_profile()
 	check(e.equipped.size() == 8 and profile.head_under == 2 and profile.top_over == 6
@@ -53,6 +53,39 @@ func _run() -> void:
 	check(female.files.open_shape(save_lab) == OK and female.stage.body.get_profile().bottom_over == 3
 		and female.stage.body.get_profile().feet_under == 2, "Laboratory loadout round-trips with its layers")
 	DirAccess.remove_absolute(save_lab)
+	inv.tile_state["outfit/Mechanic"].button.pressed.emit()
+	if inv.confirm.visible:
+		inv.confirm.confirmed.emit()
+		inv.confirm.hide()
+	var coveralls: String = e.owner_of("top")
+	profile = female.stage.body.get_profile()
+	check(coveralls == e.owner_of("bottom") and coveralls == e.owner_of("hands")
+		and profile.top_over == 2 and profile.bottom_over == 1 and profile.feet_over == 10
+		and profile.hands_under == 0 and female.stage.body.equipped_meshes.size() == 2,
+		"Mechanic boots and the single coverall mesh render with integrated gloves")
+	inv.tile_state["outfit/Field fatigues"].button.pressed.emit()
+	if inv.confirm.visible:
+		inv.confirm.confirmed.emit()
+		inv.confirm.hide()
+	profile = female.stage.body.get_profile()
+	check(e.owner_of("top") != e.owner_of("bottom") and profile.top_over == 4
+		and profile.bottom_over == 2 and profile.feet_over == 12 and profile.hands_under == 1
+		and female.stage.body.equipped_meshes.size() == 3,
+		"Field Fatigues have independent jacket, trousers, gloves and boots")
+	inv.tile_state["outfit/Parade officer"].button.pressed.emit()
+	if inv.confirm.visible:
+		inv.confirm.confirmed.emit()
+		inv.confirm.hide()
+	var tunic: String = e.owner_of("top")
+	profile = female.stage.body.get_profile()
+	check(tunic == e.owner_of("bottom") and tunic == e.owner_of("waist")
+		and profile.top_over == 5 and profile.head_over == 1 and profile.feet_over == 11
+		and profile.feet_under == 1 and female.stage.body.equipped_meshes.size() == 3,
+		"Parade tunic takes Top/Bottom/Waist and keeps the independent cap and thigh-highs")
+	e.remove("shoes")
+	check(female.stage.body.get_profile().feet_under == 1, "Parade thigh-highs remain after removing the boots")
+	e.equip_outfit(e.LAB_ITEMS)
+
 	var retained_height: float = female.stage.body.get_profile().height_cm
 	inv.tile_state["outfit/Casual hoodie"].button.pressed.emit()
 	await process_frame

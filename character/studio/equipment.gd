@@ -31,7 +31,29 @@ const LAB_ITEMS := ["legacy/female/head_under/2", "legacy/female/top_over/6",
 const CASUAL_ITEMS := ["legacy/female/top_over/7", "legacy/female/bottom_over/4",
 	"legacy/female/feet_under/3", "legacy/female/feet_over/4",
 	"legacy/female/top_under/4", "legacy/female/bottom_under/3"]
+const FEMALE_PRESETS := {
+	"Laboratory": LAB_ITEMS,
+	"Casual hoodie": CASUAL_ITEMS,
+	"Mechanic": ["legacy/female/top_over/2", "legacy/female/feet_over/10"],
+	"Field fatigues": ["legacy/female/top_over/4", "legacy/female/bottom_over/2",
+		"legacy/female/hands_under/1", "legacy/female/feet_over/12"],
+	"Parade officer": ["legacy/female/head_over/1", "legacy/female/top_over/5",
+		"legacy/female/bottom_under/2", "legacy/female/feet_under/1", "legacy/female/feet_over/11"],
+}
 const LEGACY_MAPPINGS := {
+	# One fitted coverall mesh includes the gloves; bottom_over/1 is only its
+	# historical alias. Reserve all three slots without adding a second item.
+	"legacy/female/top_over/2": {"slots": ["top", "bottom", "hands"], "render": {"top_over": 2, "bottom_over": 1}},
+	"legacy/female/feet_over/10": {"slots": ["shoes"]},
+	"legacy/female/top_over/4": {"slots": ["top"]},
+	"legacy/female/bottom_over/2": {"slots": ["bottom"]},
+	"legacy/female/feet_over/12": {"slots": ["shoes"]},
+	"legacy/female/head_over/1": {"slots": ["hat"]},
+	# The split skirt and belt are parts of the same parade tunic mesh.
+	"legacy/female/top_over/5": {"slots": ["top", "bottom", "waist"]},
+	"legacy/female/bottom_under/2": {"slots": ["underwear_bottom"]},
+	"legacy/female/feet_under/1": {"slots": ["socks"]},
+	"legacy/female/feet_over/11": {"slots": ["shoes"]},
 	"legacy/female/top_over/7": {"slots": ["top"],
 		"layered_scenes": {"legacy/female/top_over/6": preload("res://character/assets/w115_casual_hoodie_under_lab.gltf")}},
 	"legacy/female/bottom_over/4": {"slots": ["bottom"],
@@ -82,10 +104,11 @@ func setup(model: String, legacy_slots: Dictionary, legacy_presets: Dictionary =
 			if id in DEFAULT_ITEMS:
 					defaults.append(id)
 			catalog[id] = entry
-	if model == "female" and archived_presets.has("Laboratory"):
-		archived_presets["Laboratory"].merge({"mapped": true, "items": LAB_ITEMS}, true)
-	if model == "female" and archived_presets.has("Casual hoodie"):
-		archived_presets["Casual hoodie"].merge({"mapped": true, "items": CASUAL_ITEMS}, true)
+	if model == "female":
+		for name_: String in FEMALE_PRESETS:
+			var items: Array = FEMALE_PRESETS[name_]
+			if archived_presets.has(name_) and _group_slots(items) != null:
+				archived_presets[name_].merge({"mapped": true, "items": items}, true)
 	for id: String in CURRENT_ITEMS:
 		if CURRENT_ITEMS[id].get("body", "") == model:
 			catalog[id] = CURRENT_ITEMS[id].merged({"category": "current"}, true)
