@@ -79,10 +79,10 @@ func _run() -> void:
 		inv.confirm.confirmed.emit()
 		inv.confirm.hide()
 	profile = female.stage.body.get_profile()
-	check(e.owner_of("top") != e.owner_of("bottom") and profile.top_over == 4
-		and profile.bottom_over == 2 and profile.feet_over == 12 and profile.hands_under == 1
-		and female.stage.body.equipped_meshes.size() == 3,
-		"Field Fatigues have independent jacket, trousers, gloves and boots")
+	check(e.owner_of("top") != e.owner_of("bottom") and profile.feet_over == 12 and profile.hands_under == 1
+		and not e.owner_of("chest_armor").is_empty() and not e.owner_of("waist").is_empty()
+		and not e.owner_of("legs").is_empty() and female.equipment_meshes.size() == 5,
+		"Field Fatigues have separate clothing, field kit, gloves and boots")
 	inv.tile_state["outfit/Parade officer"].button.pressed.emit()
 	if inv.confirm.visible:
 		inv.confirm.confirmed.emit()

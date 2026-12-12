@@ -34,6 +34,8 @@ All original presets are selectable under **Legacy**: 13 on the female base and 
 | --- | --- |
 | Mechanic (female) | Coveralls (Top + Bottom), black tank (Underwear Top), work gloves (Hands), work boots (Shoes) |
 | Parade Officer (female) | Split tunic with attached skirt (Top + Bottom), belt (Waist), epaulettes (Shoulders), cap (Hat) |
+| Field Fatigues (female) | Jacket and trousers, chest webbing, belt, knee pads, gloves and boots |
+| Cropped Jacket & Cargos (female) | Jacket, black crop top, trousers, belt, gloves and boots |
 | Field Medic (female) | Coat over the compression layer, shorts, thigh-highs, gloves and boots |
 | Maid (female) | Dress, waist apron, headband, stockings and shoes |
 | Tactical / Patrol / Charcoal (female) | Independently removable available body armor, shoulder and arm protection, belts and leg equipment. Keep integrated seams and pockets on their garments. |
