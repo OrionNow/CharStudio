@@ -1,5 +1,5 @@
 extends RefCounted
-## One descriptor per design; geometry variants differ only in body fitting.
+## One descriptor per design; body-specific names are set where the garment differs.
 
 const DESIGNS := {
 	"dress_uniform": {
@@ -47,6 +47,8 @@ const DESIGNS := {
 	},
 }
 
+const MALE_DRESS_PART_NAMES := {"bottom":"Striped Dress Trousers", "socks":"Charcoal Dress Socks"}
+
 static func designs(body: String) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for key: String in DESIGNS:
@@ -61,7 +63,10 @@ static func designs(body: String) -> Array[Dictionary]:
 			var scene := load(path) as PackedScene
 			if scene == null:
 				continue
-			var entry := {"name": def.parts[slot], "category": "current", "slots": [slot], "scene": scene}
+			var item_name: String = def.parts[slot]
+			if body == "male" and key == "dress_uniform":
+				item_name = MALE_DRESS_PART_NAMES.get(slot, item_name)
+			var entry := {"name": item_name, "category": "current", "slots": [slot], "scene": scene}
 			if slot == "helmet":
 				entry.merge({"covers_hair": true, "hides": ["hat", "eyewear", "face", "ears"]})
 			elif key == "dress_uniform" and slot == "top":

@@ -8,7 +8,7 @@ func _run() -> void:
 	for base: String in ["female", "male"]:
 		await _verify_inventory(base)
 	if failures == 0:
-		print("Five faction outfits: matching artwork, slot independence, and fitting passed on both bases.")
+		print("Five faction outfits: artwork and body-specific uniform pieces, slot independence, and fitting passed on both bases.")
 	quit(1 if failures else 0)
 
 func _asset(base: String, key: String, slot: String) -> Dictionary:
@@ -28,6 +28,17 @@ func _verify_parity(key: String) -> void:
 		var which := "%s/%s" % [key, slot]
 		if f.is_empty() or m.is_empty():
 			check(f.is_empty() and m.is_empty() and slot not in spec.required, which + ": fitted on both bases")
+			continue
+		if key == "dress_uniform" and slot == "bottom":
+			var fp: Dictionary = f.meshes[0].primitives[0]
+			var mp: Dictionary = m.meshes[0].primitives[0]
+			var fem_accessor: Dictionary = f.accessors[int(fp.attributes.POSITION)]
+			var male_accessor: Dictionary = m.accessors[int(mp.attributes.POSITION)]
+			check(float(fem_accessor.min[1]) > .55, "Female Dress Uniform keeps its knee skirt")
+			check(float(male_accessor.min[1]) < .16 and float(male_accessor.max[1]) > .97,
+				"Male Dress Uniform trousers span waist to boots")
+			check(m.meshes[0].name == "DressTrousers" and m.images[0].uri == "dress_trousers.png",
+				"Male Dress Uniform uses the separately textured trouser mesh")
 			continue
 		check(f.meshes.size() == m.meshes.size(), which + ": same mesh count")
 		for i in mini(f.meshes.size(), m.meshes.size()):
@@ -89,6 +100,10 @@ func _verify_inventory(base: String) -> void:
 		var hair_shown := body._hair_nodes.any(func(node: Node3D) -> bool: return node.visible)
 		check(hair_shown == (key != "red_lens_armor"), title + ": only closed helmet covers hair")
 		if key == "dress_uniform":
+			var bottom: Dictionary = eq.catalog[prefix + "bottom"]
+			check(bottom.name == ("Striped Dress Trousers" if male else "Striped Dress Skirt"),
+				base + ": bottom tile names the correct garment")
+			check(eq.owner_of("shoes") == prefix + "shoes", base + ": matching dress boots stay equipped")
 			var shirt := prefix + "underwear_top"
 			if eq.catalog.has(shirt):
 				check(not eq.hidden_by().has(shirt) and editor.equipment_meshes.has(shirt),

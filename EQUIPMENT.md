@@ -54,7 +54,7 @@ All five are available on both bases. Each has one shared design and material se
 
 | Outfit | Signature pieces |
 | --- | --- |
-| Dress Uniform | Garrison cap, gray shirt and tie, fitted burgundy-trim jacket, knee skirt, opaque hosiery, and short ankle boots |
+| Dress Uniform | Garrison cap, gray shirt and tie, fitted burgundy-trim jacket, knee skirt and opaque hosiery (female), straight trousers and dark socks (male), and short ankle boots |
 | Flight Crew | Flight jacket and trousers, independent segmented collar, chest harness, shoulder plates, and leg gear |
 | Red-Lens Armor | Closed helmet, segmented chest armor, independent shoulder and arm guards, slim undersuit, and shin and thigh armor |
 | Armored Pilot | Slim red-piped flight suit, compact chest plate, shoulder plates, and paired thigh and knee gear |

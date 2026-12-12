@@ -1,4 +1,4 @@
-"""Dress Uniform shared art, separately fitted to both CharStudio body bases."""
+"""Fit Dress Uniform to both bases, with a female skirt and male trousers."""
 from pathlib import Path
 import json
 import numpy as np
@@ -14,6 +14,7 @@ FEMALE=ASSETS/'dress_uniform_female'
 MALE=ASSETS/'dress_uniform_male'
 SHARED=ASSETS/'dress_uniform_shared'
 ATLAS='dress_uniform.png'
+TROUSER_ATLAS='dress_trousers.png'
 TILES=[(55,50,57),(53,48,55),(55,50,57),(53,48,55),(118,105,108),
        (90,81,85),(55,49,58),(53,47,56),(57,50,58),(48,42,51),
        (64,56,62),(52,46,54),(52,46,53),(52,46,53),(109,97,102),(96,86,90)]
@@ -220,6 +221,87 @@ def skirt(o):
             for key in md: o.fit_d[key].extend([md[key][a] for a in q])
             o.tri.extend([(at,at+1,at+2),(at+2,at+1,at+3)])
 
+def paint_trousers():
+    """Mirrored leg panels, joined at the burgundy outseam."""
+    im=Image.new('RGB',(256,128))
+    d=ImageDraw.Draw(im)
+    rng=np.random.default_rng(307)
+    for panel,offset in enumerate((0,128)):
+        base=(55,49,58) if panel==0 else (53,47,56)
+        d.rectangle((offset,0,offset+127,127),fill=base)
+        def line(pts,color,width=1):
+            d.line([(x+offset,y) for x,y in pts],fill=color,width=width)
+        def shade(pts,amount):
+            d.polygon([(x+offset,y) for x,y in pts],fill=tuple(c+amount for c in base))
+        for _ in range(800):
+            x,y=rng.integers(0,128,2)
+            amt=int(rng.integers(-2,3))
+            d.point((offset+x,y),fill=tuple(c+amt for c in base))
+        shade([(53,2),(68,2),(72,72),(64,117),(58,117),(62,72)],4)
+        shade([(7,5),(25,20),(23,72),(17,108),(6,113)],-5)
+        line([(56,23),(60,69),(58,111)],(65,57,65))
+        line([(4,116),(73,116),(114,116)],(43,38,46))
+        line([(4,118),(113,118)],(59,53,62))
+        if panel==0:
+            line([(78,15),(96,10),(108,10)],(42,36,44),2)
+        else:
+            line([(54,18),(72,17),(87,18)],(42,36,44),2)
+        d.rectangle((offset+118,0,offset+127,127),fill=(118,55,69))
+        line([(118,0),(118,127)],(141,69,83))
+    im.save(MALE/TROUSER_ATLAS,optimize=True)
+
+def male_trousers(b):
+    # Cut the actual male body surface. The crotch and hem stay attached to
+    # the existing pose and body morphs; give the cuff clearance over the boot.
+    o=cloth.Builder(b,'bottom')
+    limits=np.array([b.y-.135,1.015-b.y,.221-abs(b.x)])
+    calf=rig.smooth(b.y,.23,.31)*(1-rig.smooth(b.y,.49,.59))
+    cuff=1-rig.smooth(b.y,.151,.224)
+    ease=.010+.009*calf+.009*cuff
+    padded=b.p+b.normal*ease[:,None]
+    heights=np.arange(.12,1.055,.028)
+    centers=[]
+    for y in heights:
+        leg=b.p[(abs(b.y-y)<.045)&(b.x>.018)&(b.x<.218)]
+        centers.append((leg[:,[0,2]].min(0)+leg[:,[0,2]].max(0))*.5 if len(leg) else centers[-1])
+    centers=np.asarray(centers)
+    for f in b.t:
+        if np.any(np.all(limits[:,f]<-1e-7,axis=1)): continue
+        w=np.eye(3)
+        for cut in limits[:,f]:
+            w=rig.clip(w,cut)
+            if len(w)<3: break
+        if len(w)<3: continue
+        # Split precisely at the front/back seam so the piping meets on the side.
+        mid=b.z[f]-np.interp(b.y[f],heights,centers[:,1])
+        for i,sign in enumerate((1,-1)):
+            q=np.asarray(rig.clip(w,sign*mid))
+            if len(q)<3: continue
+            p=q@b.p[f]
+            dx=abs(p[:,0])-np.interp(p[:,1],heights,centers[:,0])
+            dz=q@mid
+            u=np.clip(.5+np.arctan2(dx,abs(dz))/np.pi,0,1)
+            v=np.clip((1.015-p[:,1])/.880,0,1)
+            o.append(q@padded[f],np.c_[(128*i+4+119*u)/256,(4+119*v)/128],
+                     rig.fan(len(q)),np.tile(f,(len(q),1)),q,q@ease[f])
+    _,a,t,m=o.finish_small()
+    morphs={k:d for k,d in m.items() if np.max(abs(d['POSITION']))>4e-5}
+    emit(MALE,'bottom',[('DressTrousers',a,t,morphs)],atlas=True)
+    finish_material(MALE,'bottom',TROUSER_ATLAS,'Dress trousers | graphite twill and burgundy outseams')
+    paint_trousers()
+    print('male trousers',len(t),'triangles',len(morphs),'fit morphs')
+
+def finish_material(folder,slot,texture,name='Dress Uniform | graphite twill and burgundy piping'):
+    path=folder/(slot+'.gltf')
+    d=json.loads(path.read_text())
+    d['asset']['generator']='CharStudio Dress Uniform body fit'
+    d['images'][0]['uri']=texture
+    d['textures'][0]['sampler']=0
+    d['samplers']=[{'magFilter':9728,'minFilter':9728,'wrapS':33071,'wrapT':33071}]
+    d['materials'][0]['name']=name
+    d['materials'][0]['doubleSided']=slot in ('hat','top','bottom')
+    path.write_text(json.dumps(d,separators=(',',':'))+'\n')
+
 def hat(o):
     angles=np.linspace(0,2*np.pi,15)
     cx,zc=.013,.020
@@ -275,8 +357,11 @@ def main():
     paint()
     f=Body(mesh(read(ASSETS,'female_body')))
     m=Body(mesh(read(ASSETS,'male_body')))
-    pairs=surface_pairs(f,m)
     import sys
+    if sys.argv[1:]==['male_trousers']:
+        male_trousers(m)
+        return
+    pairs=surface_pairs(f,m)
     for slot,make in PARTS.items():
         if len(sys.argv)>1 and slot not in sys.argv[1:]: continue
         o=Pair(f,m,pairs,slot)
@@ -290,18 +375,15 @@ def main():
         male={**original,'POSITION':p.astype(np.float32),'NORMAL':fitted_normals(p,faces,original['NORMAL']).astype(np.float32)}
         fd={k:{'POSITION':v['POSITION'][at]} for k,v in morph.items() if np.max(abs(v['POSITION'][at]))>4e-5}
         md={k:{'POSITION':np.asarray(v)[at]} for k,v in o.fit_d.items() if np.max(abs(np.asarray(v)[at]))>4e-5}
-        for out,attr,shapes in ((FEMALE,original,fd),(MALE,male,md)):
+        fits=[(FEMALE,original,fd)]
+        if slot!='bottom': fits.append((MALE,male,md))
+        for out,attr,shapes in fits:
             emit(out,slot,[(slot,attr,faces,shapes)],atlas=True)
-            path=out/(slot+'.gltf')
-            d=json.loads(path.read_text())
-            d['asset']['generator']='CharStudio Dress Uniform body fit'
-            d['images'][0]['uri']='../dress_uniform_shared/'+ATLAS
-            d['textures'][0]['sampler']=0
-            d['samplers']=[{'magFilter':9728,'minFilter':9728,'wrapS':33071,'wrapT':33071}]
-            d['materials'][0]['name']='Dress Uniform | graphite twill and burgundy piping'
-            d['materials'][0]['doubleSided']=slot in ('hat','top','bottom')
-            path.write_text(json.dumps(d,separators=(',',':'))+'\n')
-        verify(mesh(read(FEMALE,slot)),mesh(read(MALE,slot)),slot)
+            finish_material(out,slot,'../dress_uniform_shared/'+ATLAS)
+        if slot=='bottom':
+            male_trousers(m)
+        else:
+            verify(mesh(read(FEMALE,slot)),mesh(read(MALE,slot)),slot)
         print(slot,len(faces),'triangles',len(fd),len(md),'fit morphs')
 
 if __name__=='__main__':
