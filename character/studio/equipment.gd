@@ -255,6 +255,27 @@ func hidden_by() -> Dictionary:
 		for target: String in targets:
 			if target in equipped and not resolved.has(target) and not hidden.has(target):
 				hidden[target] = id
+	# A slot can be compatible while the meshes are not. Keep the visible
+	# inner garment; stow only the incompatible outer item. A purpose-made
+	# layered scene for this exact pair takes precedence.
+	for id: String in sorted:
+		if hidden.has(id):
+			continue
+		var item := entry(id)
+		for blocker: String in item.get("fit_excludes", []):
+			if blocker not in equipped or hidden.has(blocker) or _layer_depth(id) <= _layer_depth(blocker):
+				continue
+			if item.get("layered_scenes", {}).has(blocker) or entry(blocker).get("layered_scenes", {}).has(id):
+				continue
+			hidden[id] = blocker
+			break
+	# Dependencies also apply when a fitted anchor was stowed in this pass.
+	for id: String in sorted:
+		if hidden.has(id):
+			continue
+		var anchor: String = entry(id).get("requires_visible", "")
+		if anchor != "" and hidden.has(anchor):
+			hidden[id] = anchor
 	return hidden
 
 func slot_status(slot: String, hidden: Dictionary) -> String:
@@ -266,6 +287,8 @@ func slot_status(slot: String, hidden: Dictionary) -> String:
 		var reason: String = hidden[id]
 		if entry(id).get("requires_visible", "") == reason:
 			return "Needs: " + str(entry(reason).name)
+		if reason in entry(id).get("fit_excludes", []):
+			return "No fit over: " + str(entry(reason).name)
 		return "Hidden by: " + str(entry(reason).name)
 	if _slots(id)[0] != slot:
 		return "Occupied by: " + title

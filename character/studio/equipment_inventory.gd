@@ -126,6 +126,8 @@ func refresh() -> void:
 		row.text = label
 		if state.begins_with("Occupied by:"):
 			row.text += "  ↳ " + detail
+		elif state.begins_with("No fit over:"):
+			row.text += "  · No fit"
 		elif hidden.has(owner):
 			row.text += "  · Hidden"
 		elif owner != "":
@@ -181,7 +183,7 @@ func _rebuild_grid() -> void:
 	info.text = loadout.slot_status(selection, loadout.hidden_by())
 	if not owner.is_empty():
 		var data := loadout.entry(owner)
-		if info.text.begins_with("Hidden by:"):
+		if info.text.begins_with("Hidden by:") or info.text.begins_with("No fit over:") or info.text.begins_with("Needs:"):
 			info.text = str(data.name) + " · " + info.text
 		if data.slots.size() > 1:
 			var labels := PackedStringArray()

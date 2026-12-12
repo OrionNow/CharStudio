@@ -103,3 +103,5 @@ Run the inventory regression check:
 godot --headless --path . --script res://character/tests/equipment_inventory_smoke.gd
 godot --headless --path . --script res://character/tests/wardrobe_catalogue_smoke.gd
 ```
+
+For cross-outfit validation and how to add fitted variants, see [Wardrobe fit checks](WARDROBE-FIT.md).
