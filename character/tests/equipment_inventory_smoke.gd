@@ -84,6 +84,39 @@ func _run() -> void:
 	inv.current_tab.pressed.emit()
 	check(inv.category == "current" and inv.empty.visible, "Current tab shows empty state")
 
+	# Coat layering uses independent fitted meshes, never the old one-mesh channel.
+	var coat := "legacy/female/top_over/6"
+	var hoodie := "legacy/female/top_over/7"
+	var shorts := "legacy/female/bottom_over/4"
+	check(e.equip_outfit(e.CASUAL_ITEMS) and e.equip(coat), "Coat equips over Casual Hoodie")
+	var coated: Dictionary = e.visible_scene_items()
+	check(coated.has(hoodie) and coated.has(shorts) and female.equipment_meshes.size() == 2,
+		"Coat mounts both independently fitted underlayers")
+	check(female.stage.body.get_profile().top_over == 6 and female.stage.body.get_profile().bottom_over == 0
+		and female.stage.body.equipped_meshes.has("top_over") and not female.stage.body.equipped_meshes.has("bottom_over"),
+		"Original full meshes do not render in addition to fitted ones")
+	var hoodie_root: Node3D = female.equipment_meshes[hoodie]
+	var hoodie_fit := hoodie_root.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var bust_index := hoodie_fit.find_blend_shape_by_name("BustPlus")
+	female.stage.body.set_parameter("bust", .5)
+	check(bust_index >= 0 and hoodie_fit.get_blend_shape_value(bust_index) > 0,
+		"The fitted hoodie follows the body slider")
+	var coat_path := "user://equipment_coat_check.json"
+	check(female.files.save_shape(coat_path) == OK, "Save the layered outfit")
+	e.remove("coat")
+	check(female.equipment_meshes.is_empty() and female.stage.body.get_profile().top_over == 7
+		and female.stage.body.get_profile().bottom_over == 4, "Removing Coat restores both original garments")
+	check(female.files.open_shape(coat_path) == OK and female.equipment_meshes.size() == 2,
+		"Reloading reconstructs both layered fits")
+	DirAccess.remove_absolute(coat_path)
+	e.catalog["unfitted"] = {"name": "Unfitted sweater", "category": "current", "slots": ["top"]}
+	check(e.equip("unfitted", true) and e.hidden_by().get("unfitted") == coat,
+		"Unfitted top stays equipped but never pokes through the coat")
+	e.remove("coat")
+	check(e.owner_of("top") == "unfitted" and not e.hidden_by().has("unfitted"),
+		"An unapproved underlayer is restored after removing the coat")
+	e.restore(null)
+
 	# Test-only pieces exercise the rules without mapping any production outfit.
 	e.catalog["dress"] = {"name": "Sample dress", "category": "current", "slots": ["top", "bottom"]}
 	e.catalog["trousers"] = {"name": "Sample trousers", "category": "current", "slots": ["bottom"]}

@@ -443,18 +443,19 @@ func _apply_equipment() -> void:
 static func sync_equipment_meshes(body: PSXFemaleBody, loadout: Equipment, meshes: Dictionary) -> void:
 	var visible := loadout.visible_scene_items()
 	for id: String in meshes.keys():
-		if id in visible:
-			continue
 		var node: Node3D = meshes[id]
+		if visible.has(id) and node.get_meta("equipment_scene", null) == visible[id]:
+			continue
 		body.detach_outfit(node)
 		node.queue_free()
 		meshes.erase(id)
 	for id: String in visible:
 		if meshes.has(id):
 			continue
-		var packed: PackedScene = loadout.entry(id).scene
+		var packed: PackedScene = visible[id]
 		var node := packed.instantiate()
 		if node is Node3D and body.attach_outfit(node):
+			node.set_meta("equipment_scene", packed)
 			meshes[id] = node
 		else:
 			node.free()

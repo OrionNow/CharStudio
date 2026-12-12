@@ -21,14 +21,17 @@ const CASUAL_ITEMS := ["legacy/female/top_over/7", "legacy/female/bottom_over/4"
 	"legacy/female/top_under/4", "legacy/female/bottom_under/3"]
 const LEGACY_MAPPINGS := {
 	"legacy/female/top_over/7": {"slots": ["top"],
-		"hide_items": ["legacy/female/top_under/4"], "priority": 10},
-	"legacy/female/bottom_over/4": {"slots": ["bottom"]},
+		"hide_items": ["legacy/female/top_under/4"], "priority": 10,
+		"layered_scenes": {"legacy/female/top_over/6": preload("res://character/assets/w115_casual_hoodie_under_lab.gltf")}},
+	"legacy/female/bottom_over/4": {"slots": ["bottom"],
+		"layered_scenes": {"legacy/female/top_over/6": preload("res://character/assets/w115_casual_shorts_under_lab.gltf")}},
 	"legacy/female/feet_under/3": {"slots": ["socks"]},
 	"legacy/female/feet_over/4": {"slots": ["shoes"]},
 	"legacy/female/top_under/4": {"slots": ["underwear_top"]},
 	"legacy/female/bottom_under/3": {"slots": ["underwear_bottom"]},
 	"legacy/female/head_under/2": {"slots": ["eyewear"]},
-	"legacy/female/top_over/6": {"slots": ["coat"]},
+	"legacy/female/top_over/6": {"slots": ["coat"], "priority": 20,
+		"covers_slots": ["top", "bottom"], "keeps_visible": ["legacy/female/bottom_over/3"]},
 	"legacy/female/bottom_over/3": {"slots": ["top", "bottom"],
 		"hides": ["underwear_top", "underwear_bottom"], "priority": 10},
 	"legacy/female/feet_under/2": {"slots": ["socks"]},
@@ -198,9 +201,16 @@ func hidden_by() -> Dictionary:
 		if hidden.has(id):
 			continue
 		resolved[id] = true
-		var targets: Array = entry(id).get("hide_items", []).duplicate()
-		for slot: String in entry(id).get("hides", []):
+		var outer := entry(id)
+		var targets: Array = outer.get("hide_items", []).duplicate()
+		for slot: String in outer.get("hides", []):
 			targets.append(owner_of(slot))
+		# Covered slots need an approved fit to draw under this outer item.
+		# A mapped fit may be a dedicated scene or a verified native deformation.
+		for slot: String in outer.get("covers_slots", []):
+			var target := owner_of(slot)
+			if target != "" and target not in outer.get("keeps_visible", []) and not entry(target).get("layered_scenes", {}).has(id):
+				targets.append(target)
 		for target: String in targets:
 			if target in equipped and not resolved.has(target) and not hidden.has(target):
 				hidden[target] = id
@@ -223,14 +233,26 @@ func legacy_profile() -> Dictionary:
 		result[channel] = 0
 	var hidden := hidden_by()
 	for id: String in equipped:
-		if not hidden.has(id):
+		if not hidden.has(id) and scene_for(id, hidden) == null:
 			result.merge(entry(id).get("render", {}), true)
 	return result
 
-func visible_scene_items() -> Array[String]:
-	var result: Array[String] = []
+## Prefer an explicitly fitted scene when its partner is visible. It renders
+## independently instead of sharing either item's old single-mesh channel.
+func scene_for(id: String, hidden: Dictionary) -> PackedScene:
+	var data := entry(id)
+	var variants: Dictionary = data.get("layered_scenes", {})
+	for partner: String in variants:
+		if partner in equipped and not hidden.has(partner):
+			return variants[partner] as PackedScene
+	return data.get("scene") as PackedScene
+
+func visible_scene_items() -> Dictionary:
+	var result := {}
 	var hidden := hidden_by()
 	for id: String in equipped:
-		if not hidden.has(id) and entry(id).get("scene") is PackedScene:
-			result.append(id)
+		if not hidden.has(id):
+			var packed := scene_for(id, hidden)
+			if packed != null:
+				result[id] = packed
 	return result
