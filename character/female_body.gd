@@ -76,6 +76,10 @@ func set_clothes(title: String) -> void:
 var equipped_meshes := {}
 var _profile: Dictionary = STANDARD.duplicate()
 var _bindings: Array[Dictionary] = []
+const StandingBlink = preload("res://character/studio/standing_blink.gd")
+var editor_blink_enabled := false
+var _standing_blink: StandingBlink
+var _blink_sent := 0.0
 var _material := ShaderMaterial.new()
 var _hair_nodes: Array[MeshInstance3D] = []
 var _last_position: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
@@ -87,7 +91,10 @@ var _published := Vector2(INF, INF)
 
 func _ready() -> void:
 	_bind_tree($Geometry)
-	_material.shader = MATERIAL
+	_material.shader = StandingBlink.material_shader(MATERIAL) if editor_blink_enabled else MATERIAL
+	if _material.shader != MATERIAL:
+		_standing_blink = StandingBlink.new()
+		_material.set_shader_parameter("studio_blink", 0.0)
 	_material.set_shader_parameter("bare_atlas",preload("res://character/assets/skin_base.png"))
 	_material.set_shader_parameter("tee_atlas",preload("res://character/assets/tee.png"))
 	_material.set_shader_parameter("stocking_atlas",preload("res://character/assets/stockings.png"))
@@ -387,6 +394,7 @@ static func arm_control_from_legacy(value: float) -> float:
 	return value
 
 func _apply_pose() -> void:
+	_update_standing_blink(0.0)
 	var scale_factor := float(_profile.height_cm) / neutral_height()
 	var wide := clampf(0.67 * float(_profile.hips) + 0.33 * float(_profile.thighs)
 			+ 1.4 * (1.0 - scale_factor), 0.0, 1.0)
@@ -504,7 +512,16 @@ func _publish_motion(force: bool = false) -> void:
 		_write_weight("ChestDown" + suffix, maxf(weight, 0.0))
 		_write_weight("ChestUp" + suffix, maxf(-weight, 0.0))
 
+func _update_standing_blink(delta: float) -> void:
+	if _standing_blink == null:
+		return
+	var amount := _standing_blink.step(delta, int(_profile.pose) == 1)
+	if amount != _blink_sent:
+		_material.set_shader_parameter("studio_blink", amount)
+		_blink_sent = amount
+
 func _physics_process(delta: float) -> void:
+	_update_standing_blink(delta)
 	if _profile.pose == 1 and delta > 0.0:
 		_breath_phase = fposmod(_breath_phase + TAU * delta / 4.5, TAU)
 		_write_weight("IdleBreath", 0.5 - 0.5 * cos(_breath_phase))

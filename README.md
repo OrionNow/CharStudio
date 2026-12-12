@@ -45,6 +45,8 @@ A dash means the editor does not expose a customization control for that body. T
 
 Wardrobe counts are per slot and exclude “None” and disabled entries. A piece listed in two slots counts once in each slot. Presets combine existing pieces and are not included in the wardrobe totals.
 
+Standing Idle blinks on both bases using the Mech Game eyelid effect. A-pose and equipment thumbnails stay still.
+
 ## Equipment prototype branch
 
 See [Equipment inventory](EQUIPMENT.md) for the paper-doll inventory and mapping workflow. The counts above describe the retained legacy catalog; only base underwear, Laboratory, and Casual Hoodie are mapped and selectable on this branch.

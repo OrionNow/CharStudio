@@ -5,6 +5,7 @@ signal camera_updated
 
 const BODY := preload("res://character/female_body.tscn")
 var male_base := false
+var editor_blink_enabled := true
 const VIEWS := {"Front": 0.0, "¾": 36.0, "Side": 90.0, "Back": 180.0}
 
 var body: PSXFemaleBody
@@ -66,6 +67,7 @@ func _ready() -> void:
 	for key:String in effects:set_effect(key,effects[key])
 	_add_shadow(world)
 	body = preload("res://character/male_body.tscn").instantiate() if male_base else BODY.instantiate()
+	body.editor_blink_enabled = editor_blink_enabled
 	world.add_child(body)
 	camera = Camera3D.new()
 	camera.name = "InspectionCamera"

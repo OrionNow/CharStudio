@@ -288,6 +288,7 @@ func _render_thumbnails() -> void:
 	if not is_instance_valid(_thumbnail_stage):
 		_thumbnail_stage = Stage.new()
 		_thumbnail_stage.male_base = host.male_base
+		_thumbnail_stage.editor_blink_enabled = false
 		_thumbnail_stage.size = Vector2(160, 128)
 		_thumbnail_stage.position = Vector2(-256, -256)
 		_thumbnail_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
