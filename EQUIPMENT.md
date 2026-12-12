@@ -38,7 +38,7 @@ On the female base, choose **Outfits → Legacy → Laboratory** or **Casual Hoo
 
 Switch to either base and open **Inventory → Outfits → Current**. This new outfit uses nine independently fitted models: V-visor Helmet, Cloak, Chest Armor, Top, Bottom, Waist, Legs, Hands and Shoes. The charcoal field shirt and slate trousers can be worn without their rig, belt or cloak. Thigh pouches and kneepads share one Legs piece; the boot model is separate. Base underwear is unchanged and hidden by opaque clothing.
 
-The closed helmet temporarily hides hair, eyewear, hats, face and ear accessories, without changing their selection. No automatic replacement of the original body, face, or hair assets is involved. The fitting sources for each base are checked in under `character/source/`; generated turnaround reference images remain separate from the project.
+The closed helmet temporarily hides hair, eyewear, hats, face and ear accessories, without changing their selection. No automatic replacement of the original body, face, or hair assets is involved. Both bases use the original female outfit design and the same rebuilt V-visor helmet. Their index streams, UV layout, and materials match; positions and morphs are fitted for each body. The design-parity smoke test checks all nine pieces to prevent the two versions from drifting again. The fitting sources are checked in under `character/source/`; generated turnaround reference images remain separate from the project.
 
 ### Coat coverage
 

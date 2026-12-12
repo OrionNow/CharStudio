@@ -521,7 +521,8 @@ def boots(o):
             h=v.mean(axis=0)-np.r_[q[:,0].mean(),v[:,1].mean(),q[:,2].mean()]
             o.patch(v,[(0,1,2),(1,3,2)],'edge','feet',h)
 
-PARTS={'helmet':helmet,'cloak':cape,'chest_armor':webbing_plate,'top':field_top,
+# The helmet has one separate shared master (cloaked_operator_helmet.py).
+PARTS={'cloak':cape,'chest_armor':webbing_plate,'top':field_top,
        'bottom':field_bottom,'waist':utility_belt,'legs':leg_kit,'hands':gloves,'shoes':boots}
 
 def main(out=OUT):

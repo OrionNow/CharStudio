@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bl34ehiexqhgc"
-path="res://.godot/imported/atlas.png-cd3034961cdb465981d7800fe3db1030.ctex"
+uid="uid://cicpx182l60g5"
+path="res://.godot/imported/helmet_atlas.png-7944ff67433d865155311702bba82cda.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://character/assets/cloaked_operator_male/atlas.png"
-dest_files=["res://.godot/imported/atlas.png-cd3034961cdb465981d7800fe3db1030.ctex"]
+source_file="res://character/assets/cloaked_operator_shared/helmet_atlas.png"
+dest_files=["res://.godot/imported/helmet_atlas.png-7944ff67433d865155311702bba82cda.ctex"]
 
 [params]
 
