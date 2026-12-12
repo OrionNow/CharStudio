@@ -24,11 +24,12 @@ func _run() -> void:
 	check(inv.panel.get_global_rect().end.x <= female.stage.get_global_rect().position.x
 		and inv.rows["outfits"].get_global_rect().end.x <= inv.grid_scroll.get_global_rect().position.x,
 		"Categories are left of the item tile grid and the live character")
-	check(e.catalog.size() == 54 and e.archived_presets.size() == 13, "Female archive includes all wardrobe and presets")
+	check(e.catalog.values().filter(func(item: Dictionary) -> bool: return item.category == "legacy").size() == 54 and e.archived_presets.size() == 13, "Female archive includes all wardrobe and presets")
 	check(e.equipped.size() == 2 and "Sports bra" in inv.rows["underwear_top"].tooltip_text
 		and "Boyshorts" in inv.rows["underwear_bottom"].tooltip_text, "Female default underwear")
 	check(e.items_for("top", "legacy").size() == 5 and not e.equip("legacy/female/top_over/8"),
 		"Only five mapped preset pieces appear under Top")
+	inv.legacy_tab.pressed.emit()
 	check(inv.selection == "outfits" and inv.category == "legacy" and inv.grid.get_child_count() == 6,
 		"Initially show Nothing and the five mapped outfits")
 	inv.tile_state["outfit/Laboratory"].button.pressed.emit()
@@ -213,7 +214,7 @@ func _run() -> void:
 	var male := (load("res://character/studio/male_creator.tscn") as PackedScene).instantiate()
 	root.add_child(male)
 	await process_frame
-	check(male.equipment.catalog.size() == 22 and male.equipment.archived_presets.size() == 6, "Male archive intact")
+	check(male.equipment.catalog.values().filter(func(item: Dictionary) -> bool: return item.category == "legacy").size() == 22 and male.equipment.archived_presets.size() == 6, "Male archive intact")
 	check(male.equipment.equipped.size() == 1 and "Boxer briefs" in male.inventory.rows["underwear_bottom"].tooltip_text
 		and "Empty" in male.inventory.rows["underwear_top"].tooltip_text, "Male default underwear")
 	male.inventory_button.button_pressed = true

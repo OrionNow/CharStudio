@@ -15,6 +15,7 @@ var info: Label
 var empty: Label
 var selection := OUTFITS
 var category := "legacy"
+var _opened := false
 var current_tab: Button
 var legacy_tab: Button
 var confirm: ConfirmationDialog
@@ -108,7 +109,11 @@ func _stack(parent: Control) -> VBoxContainer:
 func set_active(on: bool) -> void:
 	panel.visible = on
 	if on:
-		_rebuild_grid()
+		if not _opened:
+			_opened = true
+			open_slot(OUTFITS)
+		else:
+			_rebuild_grid()
 
 func refresh() -> void:
 	var hidden := loadout.hidden_by()
@@ -134,7 +139,7 @@ func refresh() -> void:
 func open_slot(slot: String) -> void:
 	selection = slot
 	if slot == OUTFITS:
-		category = "legacy" if _has_legacy_outfits() else "current"
+		category = "legacy" if loadout.outfits_for("current").is_empty() and not loadout.outfits_for("legacy").is_empty() else "current"
 	elif loadout.items_for(slot, "current").is_empty() and not loadout.items_for(slot, "legacy").is_empty():
 		category = "legacy"
 	else:
@@ -146,9 +151,6 @@ func _set_category(value: String) -> void:
 	category = value
 	grid_scroll.scroll_vertical = 0
 	_rebuild_grid()
-
-func _has_legacy_outfits() -> bool:
-	return loadout.archived_presets.values().any(func(p: Dictionary) -> bool: return p.get("mapped", false))
 
 func _rebuild_grid() -> void:
 	for previous in grid.get_children():
@@ -164,10 +166,9 @@ func _rebuild_grid() -> void:
 		info.text = "Outfits replace your full look. Slot categories change individual pieces."
 		_tile("Nothing", "outfit/Nothing", [], "Base underwear only", _outfit_active([]), true)
 		var count := 0
-		for name_: String in loadout.archived_presets:
-			var data: Dictionary = loadout.archived_presets[name_]
-			if not data.get("mapped", false) or data.category != category:
-				continue
+		var presets := loadout.outfits_for(category)
+		for name_: String in presets:
+			var data: Dictionary = presets[name_]
 			var preset: Array = data.items
 			var active := _outfit_active(preset)
 			var label := "Casual Hoodie" if name_ == "Casual hoodie" else name_

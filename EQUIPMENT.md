@@ -34,6 +34,12 @@ On the female base, choose **Outfits → Legacy → Laboratory** or **Casual Hoo
 | Field Fatigues | Field jacket (Top), cargo trousers (Bottom), fingerless gloves (Hands), combat boots (Shoes) |
 | Parade Officer | Peaked cap (Hat), belted tunic with skirt (Top + Bottom + Waist), compression shorts (Underwear Bottom), thigh-highs (Socks), parade boots (Shoes) |
 
+### Cloaked Operator (Current)
+
+Switch to either base and open **Inventory → Outfits → Current**. This new outfit uses nine independently fitted models: V-visor Helmet, Cloak, Chest Armor, Top, Bottom, Waist, Legs, Hands and Shoes. The charcoal field shirt and slate trousers can be worn without their rig, belt or cloak. Thigh pouches and kneepads share one Legs piece; the boot model is separate. Base underwear is unchanged and hidden by opaque clothing.
+
+The closed helmet temporarily hides hair, eyewear, hats, face and ear accessories, without changing their selection. No automatic replacement of the original body, face, or hair assets is involved. The fitting sources for each base are checked in under `character/source/`; generated turnaround reference images remain separate from the project.
+
 ### Coat coverage
 
 The lab coat covers Top and Bottom. The lab dress already has a compatible fit. Casual Hoodie and Casual Shorts automatically use fitted under-coat variants, keeping their original silhouettes when the coat comes off. A new item in a covered slot remains equipped but is hidden until it has an approved fit. The rule does not affect socks or shoes.
@@ -48,7 +54,7 @@ Outerwear resolves ahead of armor and accessories, then clothing, then base laye
 
 - **Occupied by** means one garment uses multiple slots. Both rows show the same equipped item's details. Replacing any occupied slot names the displaced garment and all its slots.
 - **Hidden by** means the item remains equipped and comes back when the blocking piece is removed. The lab dress hides the underlying sports bra and boyshorts while fitted.
-- Only the five outfits listed here and base underwear are mapped. Other legacy items and presets are retained in the archive. The Current catalog is intentionally empty.
+- Five Legacy outfits and the base underwear are mapped; Cloaked Operator is the first Current outfit. Other legacy items and presets are retained in the archive. The Current catalog is intentionally empty.
 
 ## Mapping the wardrobe
 

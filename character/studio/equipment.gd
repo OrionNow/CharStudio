@@ -2,6 +2,8 @@ extends RefCounted
 ## Slot occupancy is independent of how an item is rendered.
 signal changed
 
+const CloakedOperator = preload("res://character/studio/cloaked_operator_catalog.gd")
+
 const SLOTS := ["helmet", "hat", "eyewear", "face", "ears", "back", "cloak", "shoulders",
 	"chest_armor", "coat", "top", "waist", "bottom", "arms", "hands", "legs",
 	"shoes", "socks", "underwear_top", "underwear_bottom"]
@@ -83,12 +85,14 @@ const CURRENT_ITEMS := {}
 
 var catalog := {}
 var archived_presets := {}
+var current_presets := {}
 var equipped: Array[String] = []
 var defaults: Array[String] = []
 
 func setup(model: String, legacy_slots: Dictionary, legacy_presets: Dictionary = {}) -> void:
 	catalog.clear()
 	archived_presets.clear()
+	current_presets.clear()
 	for title: String in legacy_presets:
 		archived_presets[title] = {"category": "legacy", "mapped": false, "render": legacy_presets[title].duplicate(true)}
 	defaults.clear()
@@ -112,7 +116,27 @@ func setup(model: String, legacy_slots: Dictionary, legacy_presets: Dictionary =
 	for id: String in CURRENT_ITEMS:
 		if CURRENT_ITEMS[id].get("body", "") == model:
 			catalog[id] = CURRENT_ITEMS[id].merged({"category": "current"}, true)
+	var operator := CloakedOperator.entries(model)
+	if not operator.is_empty():
+		catalog.merge(operator)
+		current_presets[CloakedOperator.TITLE] = {"mapped": true, "category": "current", "items": operator.keys()}
 	restore(null)
+
+func outfits_for(category: String) -> Dictionary:
+	var result := {}
+	var presets := current_presets if category == "current" else archived_presets
+	for title: String in presets:
+		var item: Dictionary = presets[title]
+		if item.get("mapped", false) and item.category == category:
+			result[title] = item
+	return result
+
+func hair_covered() -> bool:
+	var hidden := hidden_by()
+	for id: String in equipped:
+		if not hidden.has(id) and entry(id).get("covers_hair", false):
+			return true
+	return false
 
 func entry(id: String) -> Dictionary:
 	return catalog.get(id, {})

@@ -82,6 +82,7 @@ var _standing_blink: StandingBlink
 var _blink_sent := 0.0
 var _material := ShaderMaterial.new()
 var _hair_nodes: Array[MeshInstance3D] = []
+var _equipment_hair_covered := false
 var _last_position: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _last_velocity: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _drop := Vector2.ZERO
@@ -267,6 +268,11 @@ func hair_index() -> int:
 		return {6:3,7:6,8:2,9:1,10:3}.get(int(_profile.hair_style),0)
 	return int(_profile.hair_color)
 
+func set_equipment_hair_covered(value: bool) -> void:
+	if _equipment_hair_covered != value:
+		_equipment_hair_covered = value
+		_apply_appearance()
+
 func _apply_appearance() -> void:
 	var face_shape := int(_profile.face_shape)
 	_write_weight("LowerChin",float(face_shape == 1))
@@ -277,7 +283,7 @@ func _apply_appearance() -> void:
 		for key: String in ["makeup_style","light_blush","freckles"]:
 			_material.set_shader_parameter(key,int(_profile[key]))
 	for node in _hair_nodes:
-		node.visible = int(_profile.hair_style) == (HAIR_MESH_NAMES.find(node.name)+1)
+		node.visible = not _equipment_hair_covered and int(_profile.hair_style) == (HAIR_MESH_NAMES.find(node.name)+1)
 		if uses_retro_face():
 			(node.material_override as ShaderMaterial).set_shader_parameter("hair_tint",Color(HAIR[hair_index()]))
 	_material.set_shader_parameter("hair_tint",Color(HAIR[hair_index()]))

@@ -441,6 +441,7 @@ func _apply_equipment() -> void:
 	inventory.refresh()
 
 static func sync_equipment_meshes(body: PSXFemaleBody, loadout: Equipment, meshes: Dictionary) -> void:
+	body.set_equipment_hair_covered(loadout.hair_covered())
 	var visible := loadout.visible_scene_items()
 	for id: String in meshes.keys():
 		var node: Node3D = meshes[id]
