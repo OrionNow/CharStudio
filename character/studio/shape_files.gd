@@ -123,10 +123,6 @@ func open_shape(path: String) -> Error:
 		if old_limits and key in ["butt","waist","arm_thickness","leg_ratio"] and absf(n)<=1:
 			n = clampf(n,bounds.x,bounds.y)
 			profile[key] = n
-		# Preserve older shapes and clamp only the bust to 1.5's supported range.
-		if key=="bust" and absf(n)<=1.0:
-			n = clampf(n,bounds.x,bounds.y)
-			profile[key] = n
 		if n<bounds.x or n>bounds.y or (typeof(PSXFemaleBody.STANDARD[key])==TYPE_INT and n!=floor(n)):
 			return ERR_INVALID_DATA
 	# Old female presets used the uncentered display value. Keep their
