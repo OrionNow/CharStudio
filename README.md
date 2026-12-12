@@ -44,3 +44,7 @@ A dash means the editor does not expose a customization control for that body. T
 | Named outfit presets | 6 | 13 |
 
 Wardrobe counts are per slot and exclude “None” and disabled entries. A piece listed in two slots counts once in each slot. Presets combine existing pieces and are not included in the wardrobe totals.
+
+## Equipment prototype branch
+
+See [Equipment inventory](EQUIPMENT.md) for the paper-doll inventory and mapping workflow. The counts above describe the retained legacy catalog; only base underwear is mapped and selectable on this branch.

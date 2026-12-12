@@ -1,0 +1,166 @@
+extends RefCounted
+## Slot occupancy is independent of how an item is rendered.
+signal changed
+
+const LEFT := ["helmet", "hat", "eyewear", "face", "ears", "back", "cloak", "shoulders", "chest_armor", "waist"]
+const RIGHT := ["coat", "top", "bottom", "hands", "arms", "legs", "shoes", "socks", "underwear_top", "underwear_bottom"]
+const SLOTS := LEFT + RIGHT
+const LABELS := {
+	"helmet": "Helmet", "hat": "Hat", "eyewear": "Eyewear", "face": "Face", "ears": "Ears",
+	"back": "Back", "cloak": "Cloak", "shoulders": "Shoulders", "chest_armor": "Chest Armor",
+	"coat": "Coat", "top": "Top", "bottom": "Bottom", "hands": "Hands", "arms": "Arms",
+	"legs": "Legs", "shoes": "Shoes", "waist": "Waist", "socks": "Socks", "underwear_top": "Underwear Top", "underwear_bottom": "Underwear Bottom",
+}
+# Add verified mappings here (keyed by the archived catalog ID). Do not infer slots
+# from a legacy layer: a single old layer contains several different garment types.
+const LEGACY_MAPPINGS := {
+	"legacy/female/top_under/1": {"slots": ["underwear_top"]},
+	"legacy/female/bottom_under/1": {"slots": ["underwear_bottom"]},
+	"legacy/male/bottom_under/1": {"slots": ["underwear_bottom"]},
+}
+# Define new pieces by a stable ID, name, body ("female" or "male"), slots,
+# and either a fitted PackedScene (scene) or a legacy render-channel dictionary.
+# Optional hides contains slot keys; hide_items contains specific catalog IDs.
+# Priority orders visibility (higher first, e.g. a closed helmet above glasses).
+const DEFAULT_ITEMS := ["legacy/female/top_under/1", "legacy/female/bottom_under/1", "legacy/male/bottom_under/1"]
+const CURRENT_ITEMS := {}
+
+var catalog := {}
+var archived_presets := {}
+var equipped: Array[String] = []
+var defaults: Array[String] = []
+
+func setup(model: String, legacy_slots: Dictionary, legacy_presets: Dictionary = {}) -> void:
+	catalog.clear()
+	archived_presets.clear()
+	for title: String in legacy_presets:
+		archived_presets[title] = {"category": "legacy", "mapped": false, "render": legacy_presets[title].duplicate(true)}
+	defaults.clear()
+	for channel: String in legacy_slots:
+		var names: Array = legacy_slots[channel]
+		for index in range(1, names.size()):
+			if str(names[index]).is_empty():
+				continue
+			var id := "legacy/%s/%s/%d" % [model, channel, index]
+			var entry := {"name": names[index], "category": "legacy", "slots": [], "render": {channel: index}}
+			if LEGACY_MAPPINGS.has(id):
+				entry.merge(LEGACY_MAPPINGS[id], true)
+			if id in DEFAULT_ITEMS:
+					defaults.append(id)
+			catalog[id] = entry
+	for id: String in CURRENT_ITEMS:
+		if CURRENT_ITEMS[id].get("body", "") == model:
+			catalog[id] = CURRENT_ITEMS[id].merged({"category": "current"}, true)
+	restore(null)
+
+func entry(id: String) -> Dictionary:
+	return catalog.get(id, {})
+
+func _slots(id: String) -> Array:
+	return entry(id).get("slots", [])
+
+func _mapped(id: String) -> bool:
+	var occupied := _slots(id)
+	return not occupied.is_empty() and occupied.all(func(slot: Variant) -> bool: return slot in SLOTS)
+
+func items_for(slot: String, category: String) -> Array[String]:
+	var result: Array[String] = []
+	for id: String in catalog:
+		if _mapped(id) and slot in _slots(id) and entry(id).get("category") == category:
+			result.append(id)
+	result.sort_custom(func(a: String, b: String) -> bool: return str(entry(a).name).nocasecmp_to(str(entry(b).name)) < 0)
+	return result
+
+func owner_of(slot: String) -> String:
+	for id: String in equipped:
+		if slot in _slots(id):
+			return id
+	return ""
+
+func conflicts(id: String) -> Array[String]:
+	var result: Array[String] = []
+	for slot: String in _slots(id):
+		var owner := owner_of(slot)
+		if owner != "" and owner != id and owner not in result:
+			result.append(owner)
+	return result
+
+func equip(id: String, allow_replace := false) -> bool:
+	if not _mapped(id):
+		return false
+	if id in equipped:
+		return true
+	var replaced := conflicts(id)
+	if not replaced.is_empty() and not allow_replace:
+		return false
+	for old: String in replaced:
+		equipped.erase(old)
+	equipped.append(id)
+	changed.emit()
+	return true
+
+func remove(slot: String) -> void:
+	var id := owner_of(slot)
+	if id.is_empty():
+		return
+	equipped.erase(id)
+	changed.emit()
+
+## Missing equipment data (older shape) starts from base underwear.
+## An explicit empty array is preserved as deliberately unequipped.
+func restore(saves: Variant) -> void:
+	var incoming: Array = saves if saves is Array else defaults
+	equipped.clear()
+	for id: Variant in incoming:
+		if id is String and _mapped(id) and id not in equipped and conflicts(id).is_empty():
+			equipped.append(id)
+	changed.emit()
+
+func hidden_by() -> Dictionary:
+	var sorted := equipped.duplicate()
+	sorted.sort_custom(func(a: String, b: String) -> bool:
+		var pa := int(entry(a).get("priority", 0))
+		var pb := int(entry(b).get("priority", 0))
+		return pa > pb if pa != pb else a < b)
+	var hidden := {}
+	var resolved := {}
+	for id: String in sorted:
+		if hidden.has(id):
+			continue
+		resolved[id] = true
+		var targets: Array = entry(id).get("hide_items", []).duplicate()
+		for slot: String in entry(id).get("hides", []):
+			targets.append(owner_of(slot))
+		for target: String in targets:
+			if target in equipped and not resolved.has(target) and not hidden.has(target):
+				hidden[target] = id
+	return hidden
+
+func slot_status(slot: String, hidden: Dictionary) -> String:
+	var id := owner_of(slot)
+	if id.is_empty():
+		return "Empty"
+	var title: String = entry(id).name
+	if hidden.has(id):
+		return "Hidden by: " + str(entry(hidden[id]).name)
+	if _slots(id)[0] != slot:
+		return "Occupied by: " + title
+	return title
+
+func legacy_profile() -> Dictionary:
+	var result := {}
+	for channel: String in PSXFemaleBody.CLOTHING:
+		result[channel] = 0
+	var hidden := hidden_by()
+	for id: String in equipped:
+		if not hidden.has(id):
+			result.merge(entry(id).get("render", {}), true)
+	return result
+
+func visible_scene_items() -> Array[String]:
+	var result: Array[String] = []
+	var hidden := hidden_by()
+	for id: String in equipped:
+		if not hidden.has(id) and entry(id).get("scene") is PackedScene:
+			result.append(id)
+	return result

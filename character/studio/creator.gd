@@ -3,6 +3,8 @@ extends Control
 const Stage = preload("res://character/studio/stage.gd")
 const Ruler = preload("res://character/studio/ruler.gd")
 const ShapeFiles = preload("res://character/studio/shape_files.gd")
+const Equipment = preload("res://character/studio/equipment.gd")
+const EquipmentInventory = preload("res://character/studio/equipment_inventory.gd")
 const PAPER := Color("#1e202b")
 const INK := Color("#f4f2fb")
 const MUTED := Color("#b3b4c9")
@@ -23,8 +25,12 @@ var tabs := {}
 static var session_shapes := {}
 var styles := []
 var feature_choices := {}
-var clothing_fields := {}
-var set_picker := OptionButton.new()
+var equipment := Equipment.new()
+var inventory := EquipmentInventory.new()
+var inventory_button: Button
+var sidebar: Control
+var sidebar_rule: Control
+var equipment_meshes := {}
 var swatches := {}
 var names := {}
 var color_controls: VBoxContainer
@@ -69,11 +75,27 @@ func _ready() -> void:
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	columns.add_theme_constant_override("separation",0)
 	shell.add_child(columns)
+	inventory.host = self
+	inventory.loadout = equipment
+	add_child(inventory)
+	inventory.make_rail(columns, Equipment.LEFT)
 	_make_stage(columns)
+	inventory.make_rail(columns, Equipment.RIGHT)
 	_rule(columns, true)
+	sidebar_rule = columns.get_child(columns.get_child_count() - 1)
 	_make_sidebar(columns)
-	if session_shapes.has(male_base): stage.body.apply_profile(session_shapes[male_base])
+	inventory.setup_picker()
+	equipment.setup("male" if male_base else "female", stage.body.clothing_slots(), stage.body.clothing_sets())
+	equipment.changed.connect(_apply_equipment)
+	if session_shapes.has(male_base):
+		var saved: Dictionary = session_shapes[male_base].duplicate(true)
+		for channel: String in PSXFemaleBody.CLOTHING:
+			saved.erase(channel)
+		stage.body.apply_profile(saved)
+		equipment.restore(saved.get("equipment_items"))
+	_apply_equipment()
 	files.body = stage.body
+	files.equipment = equipment
 	add_child(files)
 	stage.view_changed.connect(_set_view_active)
 	stage.body.profile_changed.connect(_reflect_profile)
@@ -170,6 +192,7 @@ func _make_header(parent: Control) -> void:
 	row.add_child(base_picker)
 	base_picker.item_selected.connect(func(index: int) -> void:
 		session_shapes[male_base]=stage.body.get_profile()
+		session_shapes[male_base]["equipment_items"] = equipment.equipped.duplicate()
 		get_tree().change_scene_to_file("res://character/studio/male_creator.tscn" if index==1 else "res://character/studio/creator.tscn"))
 	var space := Control.new()
 	space.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -182,9 +205,16 @@ func _make_header(parent: Control) -> void:
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(gap)
+	inventory_button = _button("Inventory")
+	inventory_button.toggle_mode = true
+	inventory_button.toggled.connect(_show_inventory)
+	row.add_child(inventory_button)
 	var reset:=_button("Reset")
 	reset.tooltip_text="Restore the default appearance, body and motion."
-	reset.pressed.connect(func() -> void: stage.body.reset_profile())
+	reset.pressed.connect(func() -> void:
+		stage.body.reset_profile()
+		equipment.restore(null)
+		_apply_equipment())
 	row.add_child(reset)
 	for save: bool in [false,true]:
 		var button := _button("Save shape" if save else "Open shape")
@@ -194,6 +224,7 @@ func _make_header(parent: Control) -> void:
 func _make_stage(parent: Control) -> void:
 	var frame := VBoxContainer.new()
 	frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	frame.custom_minimum_size.x = 270
 	frame.add_theme_constant_override("separation",0)
 	parent.add_child(frame)
 	var area := Control.new()
@@ -229,11 +260,16 @@ func _make_stage(parent: Control) -> void:
 	var space := Control.new()
 	space.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	bar.add_child(space)
-	bar.add_child(_text("Left drag to orbit   ·   Right drag to pan   ·   Scroll to zoom",13,MUTED))
+	var hint := _text("Drag to orbit · Scroll to zoom", 13, MUTED)
+	hint.custom_minimum_size.x = 0
+	hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	bar.add_child(hint)
 
 func _make_sidebar(parent: Control) -> void:
 	var box:=VBoxContainer.new()
 	box.custom_minimum_size.x=392
+	sidebar = box
 	parent.add_child(box)
 	var bar:=HBoxContainer.new()
 	_margin(box,20,20,20,12).add_child(bar)
@@ -248,7 +284,7 @@ func _make_sidebar(parent: Control) -> void:
 	box.add_child(scroll)
 	var pad:=_margin(scroll,21,8,23,26)
 	pad.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	for key: String in ["Body","Hair & skin","Clothing","FX"]:
+	for key: String in ["Body","Hair & skin","FX"]:
 		var tab:=_button("Looks" if key=="Hair & skin" else key,true)
 		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		tabs[key]=tab
@@ -271,7 +307,6 @@ func _make_sidebar(parent: Control) -> void:
 			stage.set_effect(key,on)
 			_button_state(button,on))
 		sections.FX.add_child(button)
-	_make_clothing(sections.Clothing)
 	_select_tab("Body")
 
 func _select_tab(key: String) -> void:
@@ -396,37 +431,33 @@ func _make_appearance(panel: VBoxContainer) -> void:
 			feature_choices[key].append(button)
 	_make_palette(panel,"eye_color","Eye color",PSXFemaleBody.EYES)
 
-func _make_clothing(panel: VBoxContainer) -> void:
-	panel.add_child(_text("Clothing",24,INK,true))
-	panel.add_child(_text("Outfit preset",17,INK,true))
-	_style_picker(set_picker)
-	set_picker.add_item("Custom")
-	set_picker.set_item_disabled(0,true)
-	for title: String in stage.body.clothing_sets(): set_picker.add_item(title)
-	panel.add_child(set_picker)
-	set_picker.item_selected.connect(func(index: int) -> void: stage.body.set_clothes(set_picker.get_item_text(index)))
-	var slots:=stage.body.clothing_slots()
-	for part: String in ["head","top","bottom","feet","hands"]:
-		if not slots.has(part+"_under") and not slots.has(part+"_over"): continue
-		_section_heading(panel,{"head":"Headwear","top":"Upper body","bottom":"Lower body","feet":"Footwear","hands":"Hands"}[part])
-		for layer: String in ["under","over"]:
-			var slot:=part+"_"+layer
-			if not slots.has(slot): continue
-			var row:=HBoxContainer.new()
-			panel.add_child(row)
-			var label:=_text("Base layer" if layer=="under" else "Outer layer",13,MUTED)
-			label.custom_minimum_size.x=82
-			row.add_child(label)
-			var choices:=OptionButton.new()
-			_style_picker(choices)
-			for item: String in stage.body.clothing_slots()[slot]:
-				choices.add_item(item)
-				if item=="": choices.set_item_disabled(choices.item_count-1,true)
-			choices.disabled=choices.item_count<2
-			choices.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-			row.add_child(choices)
-			clothing_fields[slot]=choices
-			choices.item_selected.connect(func(index: int) -> void: stage.body.set_parameter(slot,index))
+func _show_inventory(on: bool) -> void:
+	inventory.show_rails(on)
+	sidebar.visible = not on
+	sidebar_rule.visible = not on
+	_button_state(inventory_button, on)
+
+func _apply_equipment() -> void:
+	stage.body.apply_profile(equipment.legacy_profile())
+	var visible := equipment.visible_scene_items()
+	for id: String in equipment_meshes.keys():
+		if id in visible:
+			continue
+		var node: Node3D = equipment_meshes[id]
+		stage.body.detach_outfit(node)
+		node.queue_free()
+		equipment_meshes.erase(id)
+	for id: String in visible:
+		if equipment_meshes.has(id):
+			continue
+		var packed: PackedScene = equipment.entry(id).scene
+		var node := packed.instantiate()
+		if node is Node3D and stage.body.attach_outfit(node):
+			equipment_meshes[id] = node
+		else:
+			node.free()
+			push_warning("Equipment scene does not contain attachable geometry: " + id)
+	inventory.refresh()
 
 func _style_picker(picker: OptionButton) -> void:
 	picker.custom_minimum_size.y=40
@@ -589,16 +620,6 @@ func _reflect_profile(profile: Dictionary) -> void:
 			label=str(units)+"%"
 		(sliders[key] as HSlider).set_value_no_signal(units)
 		(readouts[key] as Label).text=label
-	var selected_set:=0
-	for i in range(1,set_picker.item_count):
-		var preset: Dictionary=stage.body.clothing_sets()[set_picker.get_item_text(i)]
-		var matches:=true
-		for slot: String in stage.body.clothing_slots():
-			if profile[slot]!=preset.get(slot,PSXFemaleBody.STANDARD[slot]): matches=false
-		if matches: selected_set=i
-	set_picker.select(selected_set)
-	for slot: String in clothing_fields:
-		clothing_fields[slot].select(int(profile[slot]))
 	for key: String in feature_choices:
 		for index in feature_choices[key].size():
 			_button_state(feature_choices[key][index],int(profile[key])==index)

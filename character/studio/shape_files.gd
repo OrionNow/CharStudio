@@ -1,6 +1,7 @@
 extends FileDialog
 
 var body: PSXFemaleBody
+var equipment: RefCounted
 
 func _ready() -> void:
 	access = FileDialog.ACCESS_FILESYSTEM
@@ -33,6 +34,8 @@ func save_shape(path: String) -> Error:
 	if file == null:
 		return FileAccess.get_open_error()
 	var profile := body.get_profile()
+	if equipment != null:
+		profile["equipment_items"] = equipment.equipped.duplicate()
 	if profile.get("body_model","female") == "female":
 		profile["arm_thickness_scale"] = 1
 	file.store_string(JSON.stringify(profile, "\t"))
@@ -64,6 +67,11 @@ func open_shape(path: String) -> Error:
 	# Older saves selected the jacket but had its crop top baked into the same mesh.
 	if profile.get("body_model","female")=="female" and profile.get("cargo_layers_version",0)==0 and profile.get("top_over")==11 and profile.get("top_under")==0:
 		profile["top_under"]=6
+	if equipment != null:
+		if profile.has("equipment_items") and not profile.equipment_items is Array:
+			return ERR_INVALID_DATA
+		for slot: String in PSXFemaleBody.CLOTHING:
+			profile[slot] = 0
 	var saved_rules := PSXFemaleBody.Rules.new()
 	if profile.has("slider_settings") and not saved_rules.load_settings(profile.slider_settings,true):
 		return ERR_INVALID_DATA
@@ -139,6 +147,9 @@ func open_shape(path: String) -> Error:
 		if float(beard)!=floorf(float(beard)) or beard < 0 or beard > 2:
 			return ERR_INVALID_DATA
 		profile["facial_hair"]=int(beard)
+	if equipment != null:
+		equipment.restore(profile.get("equipment_items"))
+		profile.merge(equipment.legacy_profile(), true)
 	body.apply_profile(profile)
 	body.reset_motion()
 	return OK
