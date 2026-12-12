@@ -61,10 +61,22 @@ func _run() -> void:
 			"Removing tunic doesn't remove coat")
 		body.set_clothes("Navy greatcoat")
 		var path:="user://navy_layers_review_shape.json"
-		check(s.files.save_shape(path)==OK,"Layered outfit saves")
+		# Direct body presets retain both legacy channels without the inventory bridge.
+		var direct := preload("res://character/studio/shape_files.gd").new()
+		direct.body = body
+		check(direct.save_shape(path)==OK,"Layered outfit saves")
 		body.set_clothes("Service uniform")
-		check(s.files.open_shape(path)==OK and body.get_profile().top_under==4 and body.get_profile().top_over==5,
+		check(direct.open_shape(path)==OK and body.get_profile().top_under==4 and body.get_profile().top_over==5,
 			"New top-under stays independent and survives reload")
+		direct.free()
+		# In the studio the overcoat is now a separate fitted equipment scene.
+		var uniforms: Dictionary = s.equipment.outfits_for("legacy")
+		s.equipment.equip_outfit(uniforms["Navy greatcoat"].items)
+		check(s.files.save_shape(path) == OK, "Inventory outfit saves")
+		s.equipment.equip_outfit(uniforms["Service uniform"].items)
+		check(s.files.open_shape(path) == OK and s.equipment.owner_of("coat") == "legacy/male/top_over/5"
+			and s.equipment.owner_of("underwear_top") == "legacy/male/top_under/4"
+			and s.equipment_meshes.has("legacy/male/top_over/5"), "Inventory restores both layers")
 		DirAccess.remove_absolute(path)
 	s.free()
 	if failures==0: print("Seven tintable painted cuts, eight eye options, and separate Navy layers passed.")

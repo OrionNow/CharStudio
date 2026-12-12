@@ -109,11 +109,11 @@ func _run() -> void:
 	check(inv.category == "current" and inv.tile_state.has("current/field_technician/female/underwear_top"),
 		"Underwear Top opens the Current tab with the mapped tee")
 	inv.legacy_tab.pressed.emit()
-	check(inv.category == "legacy" and inv.tile_state.has("legacy/female/mechanic/tank") and inv.tile_state.has(""),
+	check(inv.category == "legacy" and inv.tile_state.has("legacy/female/mechanic/tank") and inv._remove.is_visible_in_tree(),
 		"Underwear Top lists the new Mechanic tank and remove")
 	inv.current_tab.pressed.emit()
 	check(not inv.empty.visible and inv.tile_state.has("current/field_technician/female/underwear_top")
-		and inv.tile_state.has("current/dress_uniform/female/underwear_top") and inv.tile_state.has(""),
+		and inv.tile_state.has("current/dress_uniform/female/underwear_top") and inv._remove.is_visible_in_tree(),
 		"Current tab contains both fitted shirts and remove")
 
 	# Coat layering uses independent fitted meshes, never the old one-mesh channel.

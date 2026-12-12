@@ -352,7 +352,8 @@ func apply_profile(values: Dictionary) -> void:
 	if config_changed or values.keys().any(func(key: Variant) -> bool: return Rules.DEFAULTS.has(key)):
 		next.merge(rules.resolve(next,values.keys()),true)
 	var enabled := float(profile_defaults().motion_strength)>0.0
-	next.motion_strength=profile_defaults().motion_strength
+	if not enabled:
+		next.motion_strength = 0.0
 	if next==_profile and enabled==motion_enabled and not config_changed:
 		return
 	var old := _profile
