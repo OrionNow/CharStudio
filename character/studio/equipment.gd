@@ -5,6 +5,7 @@ signal changed
 const CloakedOperator = preload("res://character/studio/cloaked_operator_catalog.gd")
 const CommsOperator = preload("res://character/studio/comms_operator_catalog.gd")
 const FieldTechnician = preload("res://character/studio/field_technician_catalog.gd")
+const FactionOutfits = preload("res://character/studio/faction_outfit_catalog.gd")
 
 const SLOTS := ["helmet", "hat", "eyewear", "face", "ears", "back", "cloak", "shoulders",
 	"chest_armor", "coat", "top", "waist", "bottom", "arms", "hands", "legs",
@@ -121,6 +122,8 @@ func setup(model: String, legacy_slots: Dictionary, legacy_presets: Dictionary =
 	_register_current(CloakedOperator.TITLE, CloakedOperator.entries(model))
 	_register_current(CommsOperator.TITLE, CommsOperator.entries(model), CommsOperator.shared_items(model))
 	_register_current(FieldTechnician.TITLE, FieldTechnician.entries(model), FieldTechnician.shared_items(model))
+	for outfit: Dictionary in FactionOutfits.designs(model):
+		_register_current(outfit.title, outfit.items, outfit.reused)
 	restore(null)
 
 func _register_current(title: String, pieces: Dictionary, reused: Array = []) -> void:

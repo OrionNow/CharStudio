@@ -50,3 +50,5 @@ Standing Idle blinks on both bases using the Mech Game eyelid effect. A-pose and
 ## Equipment prototype branch
 
 See [Equipment inventory](EQUIPMENT.md) for the paper-doll inventory and mapping workflow. The counts above describe the retained legacy catalog; base underwear and five Legacy outfits are mapped and selectable on this branch: Laboratory, Casual Hoodie, Mechanic, Field Fatigues and Parade Officer. **Cloaked Operator**, **Comms Operator**, and **Field Technician** are available under Current on both bases.
+
+The Current tab also includes **Dress Uniform**, **Flight Crew**, **Red-Lens Armor**, **Armored Pilot**, and **Beret Officer**, each available on both bases.

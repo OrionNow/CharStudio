@@ -48,6 +48,20 @@ Available on both bases with matching design, texture, and slot assignments. The
 
 The female and male fits share the same padded burgundy-yoke jacket, charcoal trousers with the left-thigh accent, large thigh pouches and gray knee plates, and black rectangular glasses. The fitted crew-neck tee is selectable under **Underwear Top**, and the jacket's open collar allows that specific tee to remain visible. Glasses are **Eyewear** and leave the selected hair visible. The belt, gloves, and boots reuse their existing equipment items.
 
+### Five faction outfits (Current)
+
+All five are available on both bases. Each has one shared design and material set, with the shape and morphs fitted to the respective body.
+
+| Outfit | Signature pieces |
+| --- | --- |
+| Dress Uniform | Garrison cap, gray shirt and tie, fitted burgundy-trim jacket, knee skirt, opaque hosiery, and short ankle boots |
+| Flight Crew | Flight jacket and trousers, independent segmented collar, chest harness, shoulder plates, and leg gear |
+| Red-Lens Armor | Closed helmet, segmented chest armor, independent shoulder and arm guards, slim undersuit, and shin and thigh armor |
+| Armored Pilot | Slim red-piped flight suit, compact chest plate, shoulder plates, and paired thigh and knee gear |
+| Beret Officer | Beret, asymmetric shoulder cape, split-hem field tunic, narrow striped trousers, chest plate, and thigh gear |
+
+Common boots, gloves, and square-buckle belts reuse the existing inventory IDs where they match. The flight collar is independent of the helmet slot, and the officer hats keep hair visible. Outfit references are delivered separately from the project.
+
 ### Coat coverage
 
 The lab coat covers Top and Bottom. The lab dress already has a compatible fit. Casual Hoodie and Casual Shorts automatically use fitted under-coat variants, keeping their original silhouettes when the coat comes off. A new item in a covered slot remains equipped but is hidden until it has an approved fit. The rule does not affect socks or shoes.

@@ -119,7 +119,9 @@ func _run() -> void:
 	check(inv.category == "legacy" and inv.grid.get_child_count() == 3,
 		"Underwear Top still lists both mapped Legacy items and remove")
 	inv.current_tab.pressed.emit()
-	check(not inv.empty.visible and inv.grid.get_child_count() == 2, "Current tab contains tee and remove")
+	check(not inv.empty.visible and inv.tile_state.has("current/field_technician/female/underwear_top")
+		and inv.tile_state.has("current/dress_uniform/female/underwear_top") and inv.tile_state.has(""),
+		"Current tab contains both fitted shirts and remove")
 
 	# Coat layering uses independent fitted meshes, never the old one-mesh channel.
 	var striped := "legacy/female/bottom_under/3"
