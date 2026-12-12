@@ -3,6 +3,7 @@ extends RefCounted
 signal changed
 
 const CloakedOperator = preload("res://character/studio/cloaked_operator_catalog.gd")
+const CommsOperator = preload("res://character/studio/comms_operator_catalog.gd")
 
 const SLOTS := ["helmet", "hat", "eyewear", "face", "ears", "back", "cloak", "shoulders",
 	"chest_armor", "coat", "top", "waist", "bottom", "arms", "hands", "legs",
@@ -120,6 +121,13 @@ func setup(model: String, legacy_slots: Dictionary, legacy_presets: Dictionary =
 	if not operator.is_empty():
 		catalog.merge(operator)
 		current_presets[CloakedOperator.TITLE] = {"mapped": true, "category": "current", "items": operator.keys()}
+	var comms := CommsOperator.entries(model)
+	if not comms.is_empty():
+		catalog.merge(comms)
+		var pieces := comms.keys()
+		pieces.append_array(CommsOperator.shared_items(model))
+		if _group_slots(pieces) != null:
+			current_presets[CommsOperator.TITLE] = {"mapped": true, "category": "current", "items": pieces}
 	restore(null)
 
 func outfits_for(category: String) -> Dictionary:

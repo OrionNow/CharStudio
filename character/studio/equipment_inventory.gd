@@ -312,7 +312,9 @@ func _render_thumbnails() -> void:
 		var height := float(_thumbnail_stage.body.get_profile().height_cm) * 0.01
 		var slot: String = "" if items.size() != 1 else loadout.entry(items[0]).slots[0]
 		var framing := Vector2(0.5, 1.18)
-		if slot in ["eyewear", "hat", "helmet", "face", "ears"]:
+		if slot == "ears":
+			framing = Vector2(.96, .32)
+		elif slot in ["eyewear", "hat", "helmet", "face"]:
 			framing = Vector2(.92, .24)
 		elif slot == "shoes":
 			framing = Vector2(.11, .27)

@@ -40,6 +40,10 @@ Switch to either base and open **Inventory → Outfits → Current**. This new o
 
 The closed helmet temporarily hides hair, eyewear, hats, face and ear accessories, without changing their selection. No automatic replacement of the original body, face, or hair assets is involved. Both bases use the original female outfit design and the same rebuilt V-visor helmet. Their index streams, UV layout, and materials match; positions and morphs are fitted for each body. The design-parity smoke test checks all nine pieces to prevent the two versions from drifting again. The fitting sources are checked in under `character/source/`; generated turnaround reference images remain separate from the project.
 
+### Comms Operator (Current)
+
+Available on both bases with matching design, texture, and slot assignments. The antenna headset uses **Ears** and leaves the selected hair visible. The plate harness (**Chest Armor**) is separate from the rolled-sleeve shirt (**Top**). Cargo trousers (**Bottom**), the utility belt (**Waist**), and the right-thigh pouch and knee plates (**Legs**) are separate. This preset shares the existing fingerless gloves and cuffed boots with Cloaked Operator, without adding duplicate inventory entries.
+
 ### Coat coverage
 
 The lab coat covers Top and Bottom. The lab dress already has a compatible fit. Casual Hoodie and Casual Shorts automatically use fitted under-coat variants, keeping their original silhouettes when the coat comes off. A new item in a covered slot remains equipped but is hidden until it has an approved fit. The rule does not affect socks or shoes.
@@ -54,7 +58,7 @@ Outerwear resolves ahead of armor and accessories, then clothing, then base laye
 
 - **Occupied by** means one garment uses multiple slots. Both rows show the same equipped item's details. Replacing any occupied slot names the displaced garment and all its slots.
 - **Hidden by** means the item remains equipped and comes back when the blocking piece is removed. The lab dress hides the underlying sports bra and boyshorts while fitted.
-- Five Legacy outfits and the base underwear are mapped; Cloaked Operator is the first Current outfit. Other legacy items and presets are retained in the archive. The Current catalog is intentionally empty.
+- Five Legacy outfits and the base underwear are mapped; Cloaked Operator and Comms Operator are in the Current tab. Other legacy items and presets are retained in the archive.
 
 ## Mapping the wardrobe
 
