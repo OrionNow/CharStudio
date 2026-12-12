@@ -1,59 +1,95 @@
-"""Paint 256 px male lock atlases using the female hair's stepped palette.
+"""Paint the seven male styles in CharStudio's block-highlighted PSX palette.
 
-Use upper UV2 scalp wrap (seam at back, front centered at U=.5), and
-lower UV2 root-to-tip islands. No RGB palette is baked into a style selection.
+Rebuild: python character/source/build_male_hair_paint.py character/assets
+
+The UV2 cylinder and lower lock islands already exist on the male meshes.
+These 256px atlases only supply dyeable values; the body, UVs and style IDs
+are unchanged. The painted planes and broken chips follow the visual language
+of female Hair 1 and Layered Shag, not a copied female texture layout.
 """
 import argparse
 from pathlib import Path
+
 import numpy as np
 from PIL import Image
 
 SIZE = 256
-BASE = np.array([169.,153.,120.])
-LIGHT = np.array([227.,207.,171.])
-SHADE = np.array([118.,103.,83.])
-# Furrow count, swept drift, crown sheen height, root-to-tip flow.
-CUT = [(19,.025,.150,.08),(16,-.085,.172,.17),(20,.076,.165,.13),(21,.019,.187,.08),
-       (16,-.065,.155,.17),(21,-.048,.174,.14),(22,.041,.160,.09)]
+# Lock panels, sweep, crown highlight height, broken fringe slant, chip strength.
+CUT = (
+    (12, .018, .191, .040, .86),   # Tousled crop: offset little chunks
+    (9, -.098, .192, .073, .95),   # Side sweep: broad diagonal front
+    (8, .081, .164, .061, .91),    # Officer sweep: large clean glints
+    (12, .017, .214, .037, .74),   # Field fringe: a lower matte crown
+    (8, -.089, .185, .064, .96),   # Parade part: long polished bands
+    (10, -.050, .187, .078, .83),  # Maroon layers: shorter linked glints
+    (8, .059, .190, .083, .92),    # Long waves: deeper stepped lower layers
+)
+SHADOW = np.array([124, 92, 72], dtype=float)
+BASE = np.array([183, 145, 104], dtype=float)
+CREST = np.array([235, 204, 149], dtype=float)
+CHIP = np.array([255, 239, 194], dtype=float)
+
+
+def paint_zone(i, lower=False):
+    count, sweep, crest, slant, gloss = CUT[i-1]
+    rng = np.random.default_rng(4030 + 19*i + 73*int(lower))
+    yy, xx = np.indices((SIZE, SIZE))
+    u = (xx + .5) / SIZE
+    # 0-.64 is the scalp chart; .65-1 is the separate lock root-to-tip chart.
+    v = ((yy + .5)/SIZE - .65)/.35 if lower else (yy + .5)/(SIZE*.64)
+    shift = sweep*(.35+1.85*v) if lower else sweep*np.sin((v-.19)*3.4)
+    shift += (.012 if i in (1,4,6,7) else .006)*np.sin(v*(8 if lower else 6)+i)
+    flow = (u + np.round(shift*SIZE)/SIZE) % 1
+    widths = rng.uniform(.7,1.34,count)
+    widths /= widths.sum()
+    bounds = np.r_[0.,widths.cumsum()]
+    lock = np.clip(np.searchsorted(bounds, flow, side="right")-1, 0,count-1)
+    w = (flow-bounds[lock])/widths[lock]
+    drift = rng.uniform(-.06,.06,count)[lock]
+    jitter = np.round(rng.uniform(-.025,.025,count)[lock]*64)/64
+    offset = slant*np.sin((lock/count-.39)*np.pi*2)
+    upper = (.24 if lower else crest/.64)+offset+jitter
+    shoulder = upper + rng.uniform(.09,.16,count)[lock] + (w-.5)*.035
+    under = shoulder + .13+(w-.18)*.06
+    root = upper - .12
+    # Wide value planes interrupted by angular seams, then deliberate chips.
+    level = np.select([v<root, v<upper, v<shoulder, v<under, v<under+.15],
+                      [.23,.44,.64,.42,.23],default=.06)
+    core = (w>.15+np.maximum(0.,v-.57)*.12)&(w<.88-np.maximum(0.,v-.65)*.15)
+    dark = (w<.10) | (w>.94)
+    level += drift + .07*((w>.18)&(w<.43)) - .11*dark
+    edge = (w>.07)&(w<.20) & (v>root) & (v<under+.08)
+    level += edge*.055
+    start = upper+rng.uniform(.025,.048,count)[lock]+.035*np.abs(w-.5)
+    chip_size = rng.uniform(.022,.054,count)[lock]
+    tooth = (.012 if lower else .009)*(np.floor(w*7)%2)
+    highlighted = (v>=start+tooth)&(v<start+tooth+chip_size)&core
+    highlighted &= rng.random(count)[lock] > (.19 if i == 4 else .08)
+    front = .48+.52*np.power(np.sin(np.pi*u),.7) if not lower else np.ones_like(u)
+    # Tone the rear down and match exactly at U=0/1 where some meshes wrap.
+    level *= .76+.24*front
+    base = np.where((level<.16)[...,None], SHADOW+(BASE-SHADOW)*np.clip((level/.16+.45),0,1)[...,None],
+                    BASE+(CREST-BASE)*np.clip((level-.16)/.50,0,1)[...,None])
+    chip = (highlighted*gloss*front*.88)
+    base = base*(1-chip[...,None])+CHIP*chip[...,None]
+    return base
+
 
 def atlas(i):
-    count,sweep,band,tip_drift=CUT[i-1]
-    rng=np.random.default_rng(6107+i*71)
-    ys,xs=np.indices((SIZE,SIZE))
-    u=(xs+.5)/SIZE;v=(ys+.5)/SIZE
-    lock=v>=.65
-    # Low-frequency strands grouped in neighboring lobes. Small pixel
-    # islands follow the same direction rather than adding random noise.
-    u0=(u+sweep*np.sin(v*7.0)+.012*np.sin(v*12.4+i))%1.0
-    u0=np.where(lock,(u+tip_drift*(v-.83)**2*np.sign(sweep))%1.0,u0)
-    t=u0*count
-    c=np.floor(t).astype(int)
-    f=t-c
-    value=np.take(rng.uniform(-.06,.075,count),c)
-    wave=.008*np.sin(c*1.22+i)+.010*np.cos(t*.37)
-    glint_y=band+wave+.020*np.sin(u*6.29+.3*i)
-    # A broader crown reflection broken into groups of painted locks.
-    shine=(v>=glint_y)&(v<glint_y+.020+.008*(c%3==0))
-    sub=(v>glint_y+.032)&(v<glint_y+.044)&((c%4)!=1)
-    # Lock islands use a lower separate band, across the root, with ample
-    # quiet tip tonal range rather than a uniform crown stripe.
-    glint2=.770+.029*np.cos(t*.8)+.016*np.sin(c*1.53)
-    shine=np.where(lock,(v>=glint2)&(v<glint2+.021),shine)
-    sub=np.where(lock,(v>=glint2+.049)&(v<glint2+.055),sub)
-    light=np.clip(value+.35*shine.astype(float)*(f>.14)*(f<.86)+.13*sub*(f>.24)*(f<.74)
-        +.12*(f>.23)*(f<.43),0.,.6)
-    edge=((f<.10)*.26+(f>.88)*.20+np.clip((v-.435)*.40,0.,.15)
-             + np.where(lock,np.clip((v-.89)*1.60,0.,.20),0.))
-    edge+=np.clip(-value,0,.1)
-    # Deliberately stepped tonal planes, no dithering on the entire atlas.
-    light=np.floor(light*24.)/24.
-    edge=np.floor(edge*26.)/26.
-    rgb=BASE+(LIGHT-BASE)*light[...,None]-(BASE-SHADE)*edge[...,None]
-    return Image.fromarray(np.clip(np.round(rgb),0,255).astype(np.uint8),'RGB')
+    scalp, locks = paint_zone(i), paint_zone(i,lower=True)
+    scalp[166:] = locks[166:]
+    # A duplicated border keeps the cylindrical seam continuous after nearest sampling.
+    scalp[:,0] = scalp[:,-1] = np.rint((scalp[:,0]+scalp[:,-1])/2)
+    return Image.fromarray(np.clip(np.rint(scalp),0,255).astype(np.uint8),"RGB")
+
+
 def main():
-    a=argparse.ArgumentParser(description=__doc__)
-    a.add_argument('assets',type=Path)
-    out=a.parse_args().assets
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("assets", type=Path)
+    out = parser.parse_args().assets
     for i in range(1,8):
-        atlas(i).save(out/f'wm_male_hair_{i:02d}.png',optimize=True)
-if __name__=='__main__':main()
+        atlas(i).save(out/f"wm_male_hair_{i:02d}.png",optimize=True)
+
+
+if __name__=="__main__":
+    main()
