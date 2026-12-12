@@ -4,6 +4,7 @@ signal changed
 
 const CloakedOperator = preload("res://character/studio/cloaked_operator_catalog.gd")
 const CommsOperator = preload("res://character/studio/comms_operator_catalog.gd")
+const FieldTechnician = preload("res://character/studio/field_technician_catalog.gd")
 
 const SLOTS := ["helmet", "hat", "eyewear", "face", "ears", "back", "cloak", "shoulders",
 	"chest_armor", "coat", "top", "waist", "bottom", "arms", "hands", "legs",
@@ -117,18 +118,19 @@ func setup(model: String, legacy_slots: Dictionary, legacy_presets: Dictionary =
 	for id: String in CURRENT_ITEMS:
 		if CURRENT_ITEMS[id].get("body", "") == model:
 			catalog[id] = CURRENT_ITEMS[id].merged({"category": "current"}, true)
-	var operator := CloakedOperator.entries(model)
-	if not operator.is_empty():
-		catalog.merge(operator)
-		current_presets[CloakedOperator.TITLE] = {"mapped": true, "category": "current", "items": operator.keys()}
-	var comms := CommsOperator.entries(model)
-	if not comms.is_empty():
-		catalog.merge(comms)
-		var pieces := comms.keys()
-		pieces.append_array(CommsOperator.shared_items(model))
-		if _group_slots(pieces) != null:
-			current_presets[CommsOperator.TITLE] = {"mapped": true, "category": "current", "items": pieces}
+	_register_current(CloakedOperator.TITLE, CloakedOperator.entries(model))
+	_register_current(CommsOperator.TITLE, CommsOperator.entries(model), CommsOperator.shared_items(model))
+	_register_current(FieldTechnician.TITLE, FieldTechnician.entries(model), FieldTechnician.shared_items(model))
 	restore(null)
+
+func _register_current(title: String, pieces: Dictionary, reused: Array = []) -> void:
+	if pieces.is_empty():
+		return
+	catalog.merge(pieces)
+	var ids := pieces.keys()
+	ids.append_array(reused)
+	if _group_slots(ids) != null:
+		current_presets[title] = {"mapped": true, "category": "current", "items": ids}
 
 func outfits_for(category: String) -> Dictionary:
 	var result := {}
@@ -283,8 +285,9 @@ func hidden_by() -> Dictionary:
 			targets.append(owner_of(slot))
 		for occupied: String in _slots(id):
 			for slot: String in DEFAULT_OPAQUE_COVER.get(occupied, []):
-				if slot not in outer.get("reveals_slots", []):
-					targets.append(owner_of(slot))
+				var owner := owner_of(slot)
+				if slot not in outer.get("reveals_slots", []) and owner not in outer.get("reveals_items", []):
+					targets.append(owner)
 		# Covered slots need an approved fit to draw under this outer item.
 		# A mapped fit may be a dedicated scene or a verified native deformation.
 		for slot: String in outer.get("covers_slots", []):

@@ -113,10 +113,13 @@ func _run() -> void:
 		"Nothing restores only base underwear without changing height")
 	inv.open_slot("underwear_top")
 	await process_frame
+	check(inv.category == "current" and inv.tile_state.has("current/field_technician/female/underwear_top"),
+		"Underwear Top opens the Current tab with the mapped tee")
+	inv.legacy_tab.pressed.emit()
 	check(inv.category == "legacy" and inv.grid.get_child_count() == 3,
-		"Underwear Top lists both mapped Legacy items and remove")
+		"Underwear Top still lists both mapped Legacy items and remove")
 	inv.current_tab.pressed.emit()
-	check(inv.category == "current" and inv.empty.visible, "Current tab shows empty state")
+	check(not inv.empty.visible and inv.grid.get_child_count() == 2, "Current tab contains tee and remove")
 
 	# Coat layering uses independent fitted meshes, never the old one-mesh channel.
 	var striped := "legacy/female/bottom_under/3"

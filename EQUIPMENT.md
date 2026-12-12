@@ -44,6 +44,10 @@ The closed helmet temporarily hides hair, eyewear, hats, face and ear accessorie
 
 Available on both bases with matching design, texture, and slot assignments. The antenna headset uses **Ears** and leaves the selected hair visible. The plate harness (**Chest Armor**) is separate from the rolled-sleeve shirt (**Top**). Cargo trousers (**Bottom**), the utility belt (**Waist**), and the right-thigh pouch and knee plates (**Legs**) are separate. This preset shares the existing fingerless gloves and cuffed boots with Cloaked Operator, without adding duplicate inventory entries.
 
+### Field Technician (Current)
+
+The female and male fits share the same padded burgundy-yoke jacket, charcoal trousers with the left-thigh accent, large thigh pouches and gray knee plates, and black rectangular glasses. The fitted crew-neck tee is selectable under **Underwear Top**, and the jacket's open collar allows that specific tee to remain visible. Glasses are **Eyewear** and leave the selected hair visible. The belt, gloves, and boots reuse their existing equipment items.
+
 ### Coat coverage
 
 The lab coat covers Top and Bottom. The lab dress already has a compatible fit. Casual Hoodie and Casual Shorts automatically use fitted under-coat variants, keeping their original silhouettes when the coat comes off. A new item in a covered slot remains equipped but is hidden until it has an approved fit. The rule does not affect socks or shoes.
@@ -52,13 +56,13 @@ For additional outer items, declare `covers_slots` and a visibility `priority`. 
 
 ### Default clipping hierarchy
 
-Outerwear resolves ahead of armor and accessories, then clothing, then base layers. Opaque **Top** and **Bottom** pieces hide their matching underwear by default, without unequipping it. Remove the opaque item to reveal the original selection again. Set `reveals_slots` on garments with intentional openings. The hierarchy alone does not erase partially exposed layers: shoes do not hide socks, and the open coat displays approved underlayers normally. The documented coat coverage rule still handles unfitted tops and bottoms.
+Outerwear resolves ahead of armor and accessories, then clothing, then base layers. Opaque **Top** and **Bottom** pieces hide their matching underwear by default, without unequipping it. Remove the opaque item to reveal the original selection again. Set `reveals_items` for a specifically fitted compatible underlayer, or `reveals_slots` when a garment intentionally leaves the entire base slot exposed. The hierarchy alone does not erase partially exposed layers: shoes do not hide socks, and the open coat displays approved underlayers normally. The documented coat coverage rule still handles unfitted tops and bottoms.
 
 ### Slot behavior
 
 - **Occupied by** means one garment uses multiple slots. Both rows show the same equipped item's details. Replacing any occupied slot names the displaced garment and all its slots.
 - **Hidden by** means the item remains equipped and comes back when the blocking piece is removed. The lab dress hides the underlying sports bra and boyshorts while fitted.
-- Five Legacy outfits and the base underwear are mapped; Cloaked Operator and Comms Operator are in the Current tab. Other legacy items and presets are retained in the archive.
+- Five Legacy outfits and the base underwear are mapped; Cloaked Operator, Comms Operator, and Field Technician are in the Current tab. Other legacy items and presets are retained in the archive.
 
 ## Mapping the wardrobe
 
