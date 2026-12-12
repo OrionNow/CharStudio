@@ -1,23 +1,21 @@
 # Equipment inventory prototype
 
-Open the root Godot project and select **Inventory** in the header. The character stays in the center: drag to orbit, use the view buttons, or scroll over the model to zoom. Select a labeled slot to browse its **Current** and **Legacy** items.
+Open the root Godot project and select **Inventory** in the header. Choose **Outfits** or an equipment slot in the left category list. The middle pane contains **Current** and **Legacy** tile grids. The right pane is the live, orbitable model. In a graphical session, item thumbnails are lazily rendered and cached using the same fitted model with the item selected; no third-party images are used.
 
-| Left rail | Right rail |
+On the female base, choose **Outfits → Legacy → Laboratory** to equip all six pieces together:
+
+| Item | Slot |
 | --- | --- |
-| Helmet | Coat |
-| Hat | Top |
-| Eyewear | Bottom |
-| Face | Hands |
-| Ears | Arms |
-| Back | Legs |
-| Cloak | Shoes |
-| Shoulders | Socks |
-| Chest Armor | Underwear Top |
-| Waist | Underwear Bottom |
+| Lab glasses | Eyewear |
+| Open lab coat | Coat |
+| Belted sheath dress | Top + Bottom |
+| Fingerless gloves | Hands |
+| Sheer tights | Socks |
+| Court shoes | Shoes |
 
-- **Occupied by** means one garment uses multiple slots. Both rows open the same equipped item's details. Replacing any occupied slot names the displaced garment and all of its slots before it removes anything.
-- **Hidden by** means the item remains equipped and comes back when the blocking piece is removed. Hiding is defined per item, not automatically for every helmet or coat.
-- Female defaults: Sports bra + Boyshorts. Male default: Boxer briefs. These are the only accessible Legacy pieces until mapping. All other legacy items and presets are retained as source assets and archive definitions, with no new slot assignments. The Current catalog is intentionally empty.
+- **Occupied by** means one garment uses multiple slots. Both rows show the same equipped item's details. Replacing any occupied slot names the displaced garment and all its slots.
+- **Hidden by** means the item remains equipped and comes back when the blocking piece is removed. The lab dress hides the underlying sports bra and boyshorts while fitted.
+- Only Laboratory and the base underwear are mapped. Other legacy items and presets are retained in the archive. The Current catalog is intentionally empty.
 
 ## Mapping the wardrobe
 

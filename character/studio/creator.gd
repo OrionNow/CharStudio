@@ -78,13 +78,11 @@ func _ready() -> void:
 	inventory.host = self
 	inventory.loadout = equipment
 	add_child(inventory)
-	inventory.make_rail(columns, Equipment.LEFT)
+	inventory.build(columns)
 	_make_stage(columns)
-	inventory.make_rail(columns, Equipment.RIGHT)
 	_rule(columns, true)
 	sidebar_rule = columns.get_child(columns.get_child_count() - 1)
 	_make_sidebar(columns)
-	inventory.setup_picker()
 	equipment.setup("male" if male_base else "female", stage.body.clothing_slots(), stage.body.clothing_sets())
 	equipment.changed.connect(_apply_equipment)
 	if session_shapes.has(male_base):
@@ -432,32 +430,35 @@ func _make_appearance(panel: VBoxContainer) -> void:
 	_make_palette(panel,"eye_color","Eye color",PSXFemaleBody.EYES)
 
 func _show_inventory(on: bool) -> void:
-	inventory.show_rails(on)
+	inventory.set_active(on)
 	sidebar.visible = not on
 	sidebar_rule.visible = not on
 	_button_state(inventory_button, on)
 
 func _apply_equipment() -> void:
 	stage.body.apply_profile(equipment.legacy_profile())
-	var visible := equipment.visible_scene_items()
-	for id: String in equipment_meshes.keys():
+	sync_equipment_meshes(stage.body, equipment, equipment_meshes)
+	inventory.refresh()
+
+static func sync_equipment_meshes(body: PSXFemaleBody, loadout: Equipment, meshes: Dictionary) -> void:
+	var visible := loadout.visible_scene_items()
+	for id: String in meshes.keys():
 		if id in visible:
 			continue
-		var node: Node3D = equipment_meshes[id]
-		stage.body.detach_outfit(node)
+		var node: Node3D = meshes[id]
+		body.detach_outfit(node)
 		node.queue_free()
-		equipment_meshes.erase(id)
+		meshes.erase(id)
 	for id: String in visible:
-		if equipment_meshes.has(id):
+		if meshes.has(id):
 			continue
-		var packed: PackedScene = equipment.entry(id).scene
+		var packed: PackedScene = loadout.entry(id).scene
 		var node := packed.instantiate()
-		if node is Node3D and stage.body.attach_outfit(node):
-			equipment_meshes[id] = node
+		if node is Node3D and body.attach_outfit(node):
+			meshes[id] = node
 		else:
 			node.free()
 			push_warning("Equipment scene does not contain attachable geometry: " + id)
-	inventory.refresh()
 
 func _style_picker(picker: OptionButton) -> void:
 	picker.custom_minimum_size.y=40

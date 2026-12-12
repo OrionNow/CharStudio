@@ -2,9 +2,9 @@ extends RefCounted
 ## Slot occupancy is independent of how an item is rendered.
 signal changed
 
-const LEFT := ["helmet", "hat", "eyewear", "face", "ears", "back", "cloak", "shoulders", "chest_armor", "waist"]
-const RIGHT := ["coat", "top", "bottom", "hands", "arms", "legs", "shoes", "socks", "underwear_top", "underwear_bottom"]
-const SLOTS := LEFT + RIGHT
+const SLOTS := ["helmet", "hat", "eyewear", "face", "ears", "back", "cloak", "shoulders",
+	"chest_armor", "coat", "top", "waist", "bottom", "arms", "hands", "legs",
+	"shoes", "socks", "underwear_top", "underwear_bottom"]
 const LABELS := {
 	"helmet": "Helmet", "hat": "Hat", "eyewear": "Eyewear", "face": "Face", "ears": "Ears",
 	"back": "Back", "cloak": "Cloak", "shoulders": "Shoulders", "chest_armor": "Chest Armor",
@@ -13,7 +13,17 @@ const LABELS := {
 }
 # Add verified mappings here (keyed by the archived catalog ID). Do not infer slots
 # from a legacy layer: a single old layer contains several different garment types.
+const LAB_ITEMS := ["legacy/female/head_under/2", "legacy/female/top_over/6",
+	"legacy/female/bottom_over/3", "legacy/female/feet_under/2",
+	"legacy/female/feet_over/3", "legacy/female/hands_under/1"]
 const LEGACY_MAPPINGS := {
+	"legacy/female/head_under/2": {"slots": ["eyewear"]},
+	"legacy/female/top_over/6": {"slots": ["coat"]},
+	"legacy/female/bottom_over/3": {"slots": ["top", "bottom"],
+		"hides": ["underwear_top", "underwear_bottom"], "priority": 10},
+	"legacy/female/feet_under/2": {"slots": ["socks"]},
+	"legacy/female/feet_over/3": {"slots": ["shoes"]},
+	"legacy/female/hands_under/1": {"slots": ["hands"]},
 	"legacy/female/top_under/1": {"slots": ["underwear_top"]},
 	"legacy/female/bottom_under/1": {"slots": ["underwear_bottom"]},
 	"legacy/male/bottom_under/1": {"slots": ["underwear_bottom"]},
@@ -48,6 +58,8 @@ func setup(model: String, legacy_slots: Dictionary, legacy_presets: Dictionary =
 			if id in DEFAULT_ITEMS:
 					defaults.append(id)
 			catalog[id] = entry
+	if model == "female" and archived_presets.has("Laboratory"):
+		archived_presets["Laboratory"].merge({"mapped": true, "items": LAB_ITEMS}, true)
 	for id: String in CURRENT_ITEMS:
 		if CURRENT_ITEMS[id].get("body", "") == model:
 			catalog[id] = CURRENT_ITEMS[id].merged({"category": "current"}, true)
@@ -86,17 +98,36 @@ func conflicts(id: String) -> Array[String]:
 	return result
 
 func equip(id: String, allow_replace := false) -> bool:
-	if not _mapped(id):
-		return false
-	if id in equipped:
-		return true
-	var replaced := conflicts(id)
+	return equip_group([id], allow_replace)
+
+func group_conflicts(items: Array) -> Array[String]:
+	var result: Array[String] = []
+	for id: String in items:
+		for other: String in conflicts(id):
+			if other not in result:
+				result.append(other)
+	return result
+
+func equip_group(items: Array, allow_replace := false) -> bool:
+	var claimed := {}
+	for id: String in items:
+		if not _mapped(id):
+			return false
+		for slot: String in _slots(id):
+			if claimed.has(slot):
+				return false
+			claimed[slot] = true
+	var replaced := group_conflicts(items)
 	if not replaced.is_empty() and not allow_replace:
 		return false
-	for old: String in replaced:
-		equipped.erase(old)
-	equipped.append(id)
-	changed.emit()
+	var old := equipped.duplicate()
+	for other: String in replaced:
+		equipped.erase(other)
+	for id: String in items:
+		if id not in equipped:
+			equipped.append(id)
+	if old != equipped:
+		changed.emit()
 	return true
 
 func remove(slot: String) -> void:
