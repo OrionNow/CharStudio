@@ -209,14 +209,14 @@ def chest(o):
     # Raised center strike plate is one compact hexagonal block, not a vest.
     poly=[(-.078,1.293),(-.057,1.323),(.060,1.323),(.079,1.288),(.065,1.213),
           (.036,1.185),(-.033,1.185),(-.066,1.214)]
-    o.panel(poly,'torso',12,gap=.026,rise=.012,wall=.009,bevel=.83,soft=.0014,breastplate=False)
+    o.panel(poly,'torso',12,gap=.014,rise=.010,wall=.009,bevel=.83,soft=.0014,breastplate=False)
 
 def legs(o):
     b=o.b;x,y=b.x,b.y
     for yy in (.834,.764):
-        base.cloth_shell(o,(y-yy+.020,yy+.020-y,-x-.025,.238+x),.032,13)
+        base.cloth_shell(o,(y-yy+.020,yy+.020-y,-x-.025,.238+x),.018,13)
     o.panel(rig.octagon(-.147,.781,.077,.163,.15,lean=-.008),'legs',13,
-            gap=.041,rise=.027,wall=.012,bevel=.85,soft=.001,guard=True)
+            gap=.025,rise=.024,wall=.012,bevel=.85,soft=.001,guard=True)
 
 def make_topology(points):
     m=len(points)

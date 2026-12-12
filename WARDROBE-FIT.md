@@ -8,12 +8,12 @@ The most persistent visible poke-through tracked back to **garments and gear fit
 - **Legs over Bottom:** Red-Lens shin gear over Comms and Cloaked Operator trousers on both bases and male Legacy Field Fatigues trousers. The knees and calves protrude through the fronts of the guards.
 - **Not automatic failures:** cuff and boot overlap, socks inside shoes, intended belt contact, and similar nested or painted layers. The audit lists potential contacts and needs depth/visible review before publishing an incompatibility.
 
-Armor is neither hidden nor inflated. The runtime fits underlying garment meshes inward at the authored plate footprint; armor vertices and body morphs stay fixed. Open coats and their fitted accessories keep their authored cut. Removing the armor restores the original fabric, and meshes with an existing special-purpose cut can still supply that cut before fitting starts.
+Armor is neither hidden nor inflated by clothes. The order is **posed base body → seat the armor → tuck only the overlapping fabric**. The same plate sits in the same place with or without a bulky garment. The solve starts from the authored meshes every time, so switching clothes, moving a slider, and switching back do not build up deformation. Removing armor restores the garment. Open coats keep their authored cut and existing tailored variants. A local seam allowance of at most 1 cm gives the fabric room where it actually touches an outer plate; nothing scales the whole coat.
 
 ## Adding new clothing
 
 1. Give each separate garment one stable ID and its real slot. A continuous dress/coverall reserves Top and Bottom; a removable harness, belt, glove, or knee pad does not piggyback on those slots.
-2. Use a stable armor silhouette as the fit target. Check garment depth, sleeve bulk, waist bands, calf/knee area, and ankle clearance beneath it. Match the body’s named pose and morph channels.
+2. Author a stable, close-fitting shell in **Chest Armor**, **Shoulders**, **Arms**, or **Legs**. Keep the visible metal thickness, but do not leave space for the bulkiest coat. These slots automatically register with the solver on both body bases. Use the body’s native pose and morph channels and consistent seam positions across material surfaces. Keep intentional utility relief within the design; if it needs extra clearance, an item can declare `"armor_clearance_m": 0.026` (meters).
 3. Keep fitted pieces in their actual slots so the stack can infer their inner neighbors. Use a `layered_scenes` asset when a specifically tailored cut (for example, a compressed hoodie hem) looks better than shared clearance. Never hide a normal armor layer to handle cloth fit.
 4. Test the pair from front, ¾, side and back before deciding. Use the actual Godot creator, include both body bases where supported, and exercise short/tall, A-pose/standing, and female bust −100/0/+100 where relevant. Check hat, shoulder, glove, and boot boundaries. Repeat with the neighboring layers active.
 5. Prove equip order independence, item removal/restoration, and the complete authored preset with a regression test.
@@ -37,4 +37,13 @@ godot --headless --path . -s res://character/tests/adaptive_armor_fit_smoke.gd -
 blender -b -t 2 --python-exit-code 1 --python character/source/audit_adaptive_layer_fit.py -- /tmp/adaptive-fit.json
 ```
 
-The runtime solve works in body-local coordinates and reruns when equipment, pose, or body sliders change. The fixture checks exact armor vertex parity, garment shape restoration, and visible forward fabric measured in four depth views. Paint-only garments do not have an extra shell. Correction is bounded to avoid dramatically changing the design; asset-specific tailoring is still needed for some extreme or complex overlaps. This is a creator fit pass, not a full animation-time cloth or collision simulation.
+The runtime works in body-local coordinates. It samples the actual posed skin, only removes excess stand-off, and limits travel by category. Material seams are solved together. Broad triangles are checked across their faces as well as at their vertices so bringing plates inward cannot easily sink a convex body region through them. Uncertain or already-penetrating faces are not forced farther inward. Once seated, the actual metal faces, not a scale multiplier or a bounding hull, define where cloth can tuck. The fixture checks source topology, UVs and morphs, bounded coat clearance and restoration, armor independence from clothing, a synthetic new plate without any catalogue tuning, and garment restoration.
+
+### Side-first visual regression
+
+```sh
+godot --headless --path . -s res://character/tests/armor_side_fit.gd -- /tmp/armor-posed.json
+python character/source/audit_armor_side_fit.py /tmp/armor-posed.json /tmp/armor-check.csv --jobs 4
+```
+
+Append `catalogue` after the JSON path for the additional neutral-pose sweep of every applicable independent armor/cloth pair. The regular sweep covers both bodies, matched outfits, armor without a top or bottom, mixed jackets and trousers, standing and A-pose, and compact/neutral/broad slider settings. The audit checks both 90-degree profiles, front, three-quarter and back; use `--before OLD.json --sheet REVIEW.jpg` for a shaded before/after sheet. Enclosed silhouette holes and depth contacts are warnings, not proof of visible clipping: confirm unusual results visually. Deep pre-existing intersections, open-edge effects, very thick layers, and individual custom coat cuts may still need a small authored correction. This is a creator fitter, not an animation-time physics simulation.

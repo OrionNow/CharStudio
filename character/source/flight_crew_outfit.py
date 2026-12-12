@@ -92,10 +92,10 @@ def top(o):
     arms=S(r,50,71); bend=S(r,89,111)*(1-S(r,130,151))
     lower=S(r,136,161)*(1-S(r,182,211))
     ease=.010+.010*arms+.015*bend+.014*lower
-    sleeve=(y-.865,1.422-y,222-r)
-    mid=(y-.984,1.422-y,70-r)
-    kit.cloth_shell(o,mid,ease,0)
-    kit.cloth_shell(o,(*sleeve,r-70,abs(b.x)-.126),ease,0,arm_mapped=True)
+    # One joined jacket surface. Separate sleeve/torso cutouts could
+    # expose an unpainted strip when the shoulder plate moved inboard.
+    sleeve_drop=.119*S(r,56,84)
+    kit.cloth_shell(o,(y-.984+sleeve_drop,1.422-y,222-r),ease,0,arm_mapped=True)
     kit.cloth_shell(o,(r-204,223-r,y-.853,abs(b.x)-.213),.024,6,plate_wrap=(204,223))
     # Thin graphite inner collar is visible only with the pressure ring off.
     o._neck_part=True
@@ -123,22 +123,22 @@ def shoulders(o):
     # Armour wraps the visible outer deltoid and stays separate from the sleeves.
     cut=(r-54,100-r,b.normal[:,1]+.35,abs(x)-.136,y-1.17)
     # plate_wrap forces a continuous single atlas tile across front/back.
-    kit.cloth_shell(o,cut,.043,13,plate_wrap=(54,100))
+    kit.cloth_shell(o,cut,.021,13,plate_wrap=(54,100))
 
 def harness(o):
     b=o.b;x,y,z=b.x,b.y,b.z
-    kit.cloth_shell(o,(y-1.036,1.363-y,.134-abs(x)),.032,9)
+    kit.cloth_shell(o,(y-1.036,1.363-y,.134-abs(x)),.010,9)
     for s in (-1,1):
-        # Narrow wrap over the actual shoulder ridge, no floating webbing.
+        # Keep the webbing close to the torso, not hovering over the shoulder ridge.
         cx=.088+.010*np.clip((y-1.23)/.15,0,1)
-        kit.cloth_shell(o,(y-1.076,1.393-y,.021-abs(s*x-cx)),.042,9)
+        kit.cloth_shell(o,(y-1.076,1.393-y,.021-abs(s*x-cx)),.014,9)
         o.panel(rig.octagon(s*.09,1.280,.027,.031,.12),'torso',15,
-                rise=.008,wall=.005,gap=.044,bevel=.90,soft=.001)
+                rise=.006,wall=.004,gap=.015,bevel=.90,soft=.001)
         o.panel(rig.octagon(s*.065,1.136,.098,.121,.12),'torso',10,
-                rise=.012,wall=.009,gap=.040,bevel=.91,soft=.001)
+                rise=.009,wall=.006,gap=.014,bevel=.91,soft=.001)
     # The pale stripe is sewn across the curved harness itself.
     for side in (-1,1):
-        kit.cloth_shell(o,(y-1.292,1.313-y,.055-abs(x),side*z-.016),.037,12,plate_wrap=(0,45))
+        kit.cloth_shell(o,(y-1.292,1.313-y,.055-abs(x),side*z-.016),.015,12,plate_wrap=(0,45))
 
 def face(o):
     # Elliptical open collar: exposed throat, broad outer rim, dark mounting flange.
@@ -159,14 +159,14 @@ def face(o):
 def legs(o):
     b=o.b;x,y=b.x,b.y
     for cy in (.798,.728,.508):
-        kit.cloth_shell(o,(y-(cy-.015),cy+.016-y,abs(x)-.023,.218-abs(x)),.046,9)
+        kit.cloth_shell(o,(y-(cy-.015),cy+.016-y,abs(x)-.023,.218-abs(x)),.018,9)
     for s in (-1,1):
         p=rig.octagon(s*.157,.767,.071,.202,.115)
-        f=np.c_[p,.151-.37*np.maximum(s*p[:,0]-.143,0)]
+        f=np.c_[p,.132-.37*np.maximum(s*p[:,0]-.143,0)]
         uv=rig.tile_uv(10,(p[:,0]-p[:,0].min())/np.ptp(p[:,0]),(p[:,1].max()-p[:,1])/np.ptp(p[:,1]))
         kit.shallow_plate(o,f,uv,'edge','legs')
         o.panel(rig.octagon(s*.094,.502,.110,.159,.20),'legs',11,
-                rise=.029,wall=.018,gap=.029,bevel=.86,soft=.0015,guard=True)
+                rise=.023,wall=.012,gap=.016,bevel=.86,soft=.0015,guard=True)
 
 class FlightFit(Anchored):
     def patch(self, xyz, tri, tex, zone='torso', normal_hint=None):

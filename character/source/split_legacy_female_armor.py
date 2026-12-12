@@ -2,11 +2,12 @@
 
 The legacy combined GLTFs stay intact for the old wardrobe API. Source
 shell/panel operation boundaries identify which triangles belong to each
-physical piece; the new scenes retain the exact positions, UVs, normals and
-blend targets from the shipped originals rather than refitting them.
+physical piece. Only the new armor slot pieces replay with reduced clearance;
+unarmored clothing, UVs, original topology and legacy combined files stay intact.
 """
 from argparse import ArgumentParser
 from copy import deepcopy
+from inspect import signature
 import json
 from pathlib import Path
 from unittest.mock import patch
@@ -50,19 +51,47 @@ PIECES = {
 }
 
 
-def trace_geometry(stem, body):
+# Trim air clearance, not the visible design. Keep at least the same fraction
+# of shaped bevels on every edge and do not shave the cloth or the belt slots.
+CLEARANCE = {
+    "tactical_leg_kit": (.74, .78, .90),
+    "patrol_chest": (.72, .80, .90),
+    "patrol_shoulders": (.66, .71, .88),
+    "patrol_bracers": (.74, .76, .92),
+    "patrol_leg_plates": (.73, .78, .90),
+    "charcoal_chest": (.70, .73, .90),
+    "charcoal_shoulders": (.64, .69, .88),
+    "charcoal_bracers": (.71, .76, .92),
+    "charcoal_leg_kit": (.76, .79, .90),
+}
+
+
+def trace_geometry(stem, body, clearances=None):
     ranges = []
 
     class Recorder(charcoal.Builder):
-        def shell(self, *args, **kwargs):
+        def replay(self, method, args, kwargs):
             start = len(self.tri)
-            super().shell(*args, **kwargs)
+            recipe = (clearances or {}).get(len(ranges))
+            call = signature(method).bind(*args, **kwargs)
+            if recipe:
+                pad, gap, relief = recipe
+                call.apply_defaults()
+                a = call.arguments
+                if "offset" in a:
+                    a["offset"] = a["offset"] * pad
+                else:
+                    a["gap"] *= gap
+                    for dim in ("rise", "wall", "soft"):
+                        a[dim] *= relief
+            method(*call.args, **call.kwargs)
             ranges.append((start, len(self.tri)))
 
+        def shell(self, *args, **kwargs):
+            self.replay(super().shell, args, kwargs)
+
         def panel(self, *args, **kwargs):
-            start = len(self.tri)
-            super().panel(*args, **kwargs)
-            ranges.append((start, len(self.tri)))
+            self.replay(super().panel, args, kwargs)
 
     if stem.startswith("w115_tactical"):
         with patch.object(tactical, "Builder", Recorder):
@@ -92,15 +121,25 @@ def regenerate(assets):
         assert operation_ranges[-1][1] == len(old_faces), stem
         assert sorted(i for group in items.values() for i in group) == list(range(len(operation_ranges))), stem
 
+        offsets = {i: CLEARANCE[name] for name, ops in items.items() if name in CLEARANCE for i in ops}
+        (_, fitted, fitted_faces, fitted_targets), fit_ranges = trace_geometry(stem, body, offsets)
+        assert fit_ranges == operation_ranges, stem
+        np.testing.assert_array_equal(fitted_faces, old_faces)
+        np.testing.assert_allclose(fitted["TEXCOORD_0"], source["TEXCOORD_0"], rtol=0, atol=1e-7)
+        fitted = {k: (v.astype(source[k].dtype) if k in ("POSITION","NORMAL") else source[k]) for k,v in fitted.items()}
+        fitted_targets = {k: {tag: v.astype(np.float32) for tag,v in deltas.items()} for k,deltas in fitted_targets.items()}
+
         all_faces = []
         for name, indexes in items.items():
             triangles = np.concatenate([old_faces[start:end] for start, end in
                                         (operation_ranges[i] for i in indexes)])
             vertices, local_faces = np.unique(triangles, return_inverse=True)
             local_faces = local_faces.reshape(triangles.shape)
-            attributes = {k: v[vertices] for k, v in source.items()}
+            attrs = fitted if name in CLEARANCE else source
+            shapes = fitted_targets if name in CLEARANCE else targets
+            attributes = {k: v[vertices] for k, v in attrs.items()}
             morphs = {k: {tag: v[vertices] for tag, v in deltas.items()}
-                      for k, deltas in targets.items()}
+                      for k, deltas in shapes.items()}
             # Avoid storing entirely stationary weight channels for this piece.
             morphs = {k: v for k, v in morphs.items() if any(np.any(d) for d in v.values())}
             emit(out, name, [(name, attributes, local_faces, morphs)], atlas=True)
@@ -119,9 +158,9 @@ def regenerate(assets):
             # Verify the full triangle payload after GLTF serialization, not
             # just vertex counts. The union must reproduce the old mesh.
             _, split, split_faces, split_targets = mesh(read(out, name))
-            for key, val in source.items():
+            for key, val in attrs.items():
                 np.testing.assert_array_equal(val[triangles], split[key][split_faces])
-            for key, deltas in targets.items():
+            for key, deltas in shapes.items():
                 for channel, val in deltas.items():
                     if key not in split_targets:
                         assert not np.any(val[triangles]), (name, key, channel)

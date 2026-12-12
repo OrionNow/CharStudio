@@ -1,7 +1,7 @@
 extends RefCounted
-## Fit fabric to the authored armor shell, never expand the armor.
-## Copies preserve UVs, indices, materials and blend shapes. Only polygons
-## in the local armor footprint can be tucked; the rest keeps its original cut.
+## Seat armor against the posed body first, then fit fabric under it.
+## Clothing cannot inflate armor. Geometry outside the plate footprint keeps
+## its cut. Changes are rebuilt from the source, not accumulated.
 
 const ARMOR := ["chest_armor", "shoulders", "arms", "legs"]
 const TARGETS := ["underwear_top","underwear_bottom","top","bottom"]
@@ -15,6 +15,23 @@ const FIT_KEYS := ["pose", "height_cm", "bust", "rest_drop", "waist", "hips", "t
 	"calves", "leg_ratio", "shoulder_width", "arm_thickness", "upper_torso"]
 const ORIGINAL := &"wardrobe_original_mesh"
 const CELL := .075
+# The gap is measured from the visible face, not an oversized proxy.
+# These limits are shared by present and future armors in each slot.
+const FABRIC_BELOW_FACE := .004
+const FABRIC_ABOVE_SKIN := .0015
+const TUCK_REACH := {"chest_armor": .084, "shoulders": .057, "arms": .059, "legs": .082}
+const ARMOR_ORIGINAL := &"wardrobe_original_armor"
+const ARMOR_SEAT_KEY := &"wardrobe_armor_seat_key"
+# Air allowance before an authored armor surface starts moving in. Raised
+# faceted relief is partly retained; thigh kit can carry intentional pockets.
+const SEAT_AIR := {"chest_armor": .018, "shoulders": .018, "arms": .013, "legs": .022}
+const SEAT_LIMIT := {"chest_armor": .040, "shoulders": .029, "arms": .022, "legs": .027}
+const FACE_PROBES := [
+	Vector3(.3333333,.3333333,.3333333),
+	Vector3(.72,.14,.14), Vector3(.14,.72,.14), Vector3(.14,.14,.72),
+	Vector3(.48,.48,.04), Vector3(.04,.48,.48), Vector3(.48,.04,.48),
+]
+
 
 class CollisionSurface:
 	var vertices := PackedVector3Array()
@@ -123,7 +140,7 @@ static func _mesh_points(source: ArrayMesh, surface: int, w: PackedFloat32Array)
 	return result
 
 static func _pose_points(node: MeshInstance3D, body: Node3D, original: bool, surface: int) -> PackedVector3Array:
-	var source := (node.get_meta(ORIGINAL, node.mesh) if original else node.mesh) as ArrayMesh
+	var source := (node.get_meta(ORIGINAL,node.get_meta(ARMOR_ORIGINAL,node.mesh)) if original else node.mesh) as ArrayMesh
 	var p := _mesh_points(source, surface, _weights(node))
 	var to_body := body.global_transform.affine_inverse()*node.global_transform
 	for k in p.size():
@@ -240,14 +257,14 @@ static func _ray(p: Vector3, slot: String, rails: Dictionary) -> Vector3:
 
 static func _tuck(point: Vector3, shell: CollisionSurface, zone: String, rails: Dictionary) -> Vector3:
 	var dir := _ray(point,zone,rails)
-	var max_depth := .094 if zone == "legs" else .095
+	var max_depth: float = TUCK_REACH[zone]
 	var surface := shell.boundary(point,dir,.036,max_depth,zone)
-	if not is_finite(surface) or surface>=-.0015:
+	if not is_finite(surface) or surface>=FABRIC_BELOW_FACE:
 		return Vector3.ZERO
 	# At an actual occluded point, the rigid shell is the controlling boundary.
 	# Avoid a full-shell contraction; only inward points with armor in front
 	# of their target ray move.
-	var need := clampf(.010-surface,0.,max_depth)
+	var need := clampf(FABRIC_BELOW_FACE-surface,0.,max_depth)
 	return -dir*need
 
 static func _largest_tuck(p: Vector3, slots: Array, shells: Dictionary, rails: Dictionary) -> Vector3:
@@ -271,6 +288,60 @@ static func _largest_tuck(p: Vector3, slots: Array, shells: Dictionary, rails: D
 			best = delta
 	return best
 
+static func _outer_seam(p: Vector3, slots: Array, shells: Dictionary, rails: Dictionary) -> Vector3:
+	# A coat stays outside the seated armor. Nudge the actual contacting
+	# fabric, not the whole coat and never the armor. Leave large or open
+	# gaps alone; this is a seam allowance rather than a coat rescale.
+	var best := Vector3.ZERO
+	for slot: String in slots:
+		var shell: CollisionSurface = shells.get(slot)
+		if shell == null or not shell.bounds.grow(.016).has_point(p):
+			continue
+		var dir := _ray(p,slot,rails)
+		var h := shell.boundary(p,dir,.014,.005,slot)
+		if is_finite(h) and h>-.0007:
+			var extra := clampf(.0016+h,0.,.010)
+			if extra>best.length():
+				best = dir*extra
+	return best
+
+static func _within_skin(point: Vector3, delta: Vector3, skin: CollisionSurface,
+		shells: Dictionary = {}, slots: Array = []) -> Vector3:
+	# Protect the visible portion of the garment at the edge of each plate.
+	if delta.length_squared() < .00000004:
+		return Vector3.ZERO
+	var outward := -delta.normalized()
+	var depth := skin.boundary(point,outward,.008,.10,"")
+	if not is_finite(depth):
+		return delta
+	var limit := maxf(0.,-depth-FABRIC_ABOVE_SKIN)
+	if delta.length() <= limit or slots.is_empty():
+		return -outward*minf(delta.length(),limit)
+	# At the center of a solid plate there is no exposed garment edge.
+	# Permit a shallow, hidden inset there so very tight shells do not pin
+	# the cloth against the plate. Detached ribs, seams and open strap
+	# edges fail the four-sided coverage check and keep the skin floor.
+	var forward := Vector3.UP.cross(outward).normalized()
+	if forward.length_squared() < .001:
+		forward = Vector3.RIGHT
+	var across := outward.cross(forward).normalized()
+	for slot: String in slots:
+		var shell: CollisionSurface = shells.get(slot)
+		if shell == null:
+			continue
+		var face := shell.boundary(point,outward,.014,.098,slot)
+		if not is_finite(face) or face<depth+.0012:
+			continue
+		var solid := true
+		for d: Vector3 in [forward,-forward,across,-across]:
+			var hit := shell.boundary(point+d*.007,outward,.017,.098,slot)
+			if not is_finite(hit) or absf(hit-face)>.013:
+				solid = false
+				break
+		if solid:
+			limit = maxf(limit, -depth+(.008 if slot=="legs" else .005))
+	return -outward*minf(delta.length(),limit)
+
 static func _restore(node: MeshInstance3D) -> void:
 	var source := node.get_meta(ORIGINAL,null) as ArrayMesh if node.has_meta(ORIGINAL) else null
 	if source == null or node.mesh == source:
@@ -281,7 +352,7 @@ static func _restore(node: MeshInstance3D) -> void:
 		node.set_blend_shape_value(i,weights[i])
 
 static func _fit(node: MeshInstance3D, body: PSXFemaleBody, shells: Dictionary,
-		rails: Dictionary, skin: CollisionSurface, slots: Array) -> void:
+		rails: Dictionary, skin: CollisionSurface, slots: Array, outer: bool = false) -> void:
 	var source := node.get_meta(ORIGINAL,node.mesh) as ArrayMesh
 	if source == null:
 		return
@@ -303,7 +374,7 @@ static func _fit(node: MeshInstance3D, body: PSXFemaleBody, shells: Dictionary,
 		var tris: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
 		var delta := PackedVector3Array()
 		for pos in p:
-			delta.append(_largest_tuck(pos,slots,shells,rails))
+			delta.append(_outer_seam(pos,slots,shells,rails) if outer else _largest_tuck(pos,slots,shells,rails))
 		# Coarse fabric triangles can cross a plate between their endpoints.
 		# Probe the triangle interior but taper corrections at unarmored edges.
 		var seeded := delta.duplicate()
@@ -312,9 +383,10 @@ static func _fit(node: MeshInstance3D, body: PSXFemaleBody, shells: Dictionary,
 			var b := tris[f+1]
 			var c := tris[f+2]
 			var center := (p[a]+p[b]+p[c])/3.
-			var need := _largest_tuck(center,slots,shells,rails)
+			var need := _outer_seam(center,slots,shells,rails) if outer else _largest_tuck(center,slots,shells,rails)
 			for j: int in [a,b,c]:
-				var candidate := _largest_tuck(center.lerp(p[j],.48),slots,shells,rails)
+				var at := center.lerp(p[j],.48)
+				var candidate := _outer_seam(at,slots,shells,rails) if outer else _largest_tuck(at,slots,shells,rails)
 				if candidate.length_squared()>need.length_squared():
 					need = candidate
 			if need.length_squared()<.000006:
@@ -324,21 +396,25 @@ static func _fit(node: MeshInstance3D, body: PSXFemaleBody, shells: Dictionary,
 				var strength := maxf(.25,1.-p[j].distance_to(center)*9.)
 				if covered>=2 and delta[j].length_squared()>.000004:
 					strength = maxf(.78,strength)
-				var step := need*strength
-				# Keep smooth contact with the original outward skin normal at
-				# endpoints even if the face center has more clearance.
-				var unit := -step.normalized()
-				var skin_at_j := skin.boundary(p[j],unit,.008,.09,"")
-				if is_finite(skin_at_j) and delta[j].length_squared() < .000002:
-					step = -unit*minf(step.length(),maxf(0.,-skin_at_j-.0015))
+				# Prefer the vertex's own ray; a chest probe must not drag the
+				# neighboring sleeve sideways while tucking the same triangle.
+				var direction := delta[j].normalized() if delta[j].length_squared() > .00000025 else need.normalized()
+				var step := direction*need.length()*strength
+				if not outer:
+					step = _within_skin(p[j],step,skin)
 				if step.length_squared() > seeded[j].length_squared():
 					seeded[j] = step
 		delta = seeded
 		for i in p.size():
 			# One bounded follow-up resolves interpolation at large angular folds.
-			var more := _largest_tuck(p[i]+delta[i],slots,shells,rails)
+			var at := p[i]+delta[i]
+			var more := _outer_seam(at,slots,shells,rails) if outer else _largest_tuck(at,slots,shells,rails)
 			if delta[i].length_squared()>.000009 and more.dot(delta[i])>0.:
-				delta[i] = (delta[i]+more).limit_length(.094)
+				delta[i] = (delta[i]+more).limit_length(.010 if outer else .084)
+			if outer:
+				delta[i] = delta[i].limit_length(.010)
+			else:
+				delta[i] = _within_skin(p[i],delta[i],skin,shells,slots)
 		# Weld all vertices that share a seam. The same model point may have
 		# different UVs/normals but must never have different tucked positions.
 		var welded := {}
@@ -373,6 +449,171 @@ static func _fit(node: MeshInstance3D, body: PSXFemaleBody, shells: Dictionary,
 	for i in weights.size():
 		node.set_blend_shape_value(i,weights[i])
 
+static func _seat_surface(points: PackedVector3Array, rest: PackedVector3Array, faces: PackedInt32Array,
+		skin: CollisionSurface, slot: String, rails: Dictionary, air: float) -> PackedVector3Array:
+	var dirs := PackedVector3Array()
+	var pull := PackedFloat32Array()
+	var cap := PackedFloat32Array()
+	var welded := {}
+	var weld_ids := PackedInt32Array()
+	for i in points.size():
+		var key := Vector3i((rest[i]*40000.).round())
+		if welded.has(key):
+			weld_ids.append(welded[key])
+			continue
+		var idx := dirs.size()
+		welded[key] = idx
+		weld_ids.append(idx)
+		var point := points[i]
+		var direction := _ray(point,slot,rails)
+		var clearance := -skin.boundary(point,direction,.009,.139,slot)
+		dirs.append(direction)
+		if not is_finite(clearance) or clearance <= 0.:
+			# An intentional join or a ray without a reliable support.
+			pull.append(0.)
+			cap.append(0.)
+			continue
+		cap.append(maxf(0.,clearance-air))
+		pull.append(minf(SEAT_LIMIT[slot],maxf(0.,clearance-air)*.67))
+	# Relax depth, not positions. Shared vertices and UV islands stay welded;
+	# bright rim/bevel triangles are not turned into a stretched seam.
+	var edges := {}
+	for f in range(0,faces.size(),3):
+		for k in 3:
+			var i := weld_ids[faces[f+k]]
+			var j := weld_ids[faces[f+(k+1)%3]]
+			if i == j:
+				continue
+			var key := Vector2i(mini(i,j),maxi(i,j))
+			if not edges.has(key):
+				edges[key] = true
+	for iteration in 2:
+		var sums := PackedFloat32Array()
+		var counts := PackedFloat32Array()
+		sums.resize(pull.size())
+		counts.resize(pull.size())
+		for edge: Vector2i in edges:
+			# Do not bleed over into a fundamentally different body normal.
+			var weight := maxf(0.,dirs[edge.x].dot(dirs[edge.y]))
+			sums[edge.x] += pull[edge.y]*weight
+			sums[edge.y] += pull[edge.x]*weight
+			counts[edge.x] += weight
+			counts[edge.y] += weight
+		var next := pull.duplicate()
+		for i in pull.size():
+			if counts[i]>0.:
+				next[i] = minf(minf(cap[i],SEAT_LIMIT[slot]),lerpf(pull[i],sums[i]/counts[i],.32))
+		pull = next
+	# Vertices alone are not sufficient: broad PSX triangles may bridge a
+	# curved shoulder, back or bust. Reserve the skin clearance at face
+	# samples as well so a safe-looking corner cannot pull the middle inside.
+	var safety := PackedFloat32Array()
+	safety.resize(pull.size())
+	safety.fill(1.)
+	for f in range(0,faces.size(),3):
+		var va := faces[f]
+		var vb := faces[f+1]
+		var vc := faces[f+2]
+		var i := weld_ids[va]
+		var j := weld_ids[vb]
+		var k := weld_ids[vc]
+		if maxf(pull[i],maxf(pull[j],pull[k])) < .001:
+			continue
+		var a := points[va]
+		var b := points[vb]
+		var c := points[vc]
+		var scale := 1.
+		var count := FACE_PROBES.size() if maxf(a.distance_squared_to(b),maxf(a.distance_squared_to(c),b.distance_squared_to(c))) > .0016 else 4
+		for n in count:
+			var w: Vector3 = FACE_PROBES[n]
+			var delta := -dirs[i]*pull[i]*w.x-dirs[j]*pull[j]*w.y-dirs[k]*pull[k]*w.z
+			if delta.length_squared() < .00000064:
+				continue
+			var point := a*w.x+b*w.y+c*w.z
+			var outward := _ray(point,slot,rails)
+			var along := -delta.dot(outward)
+			if along <= .0003:
+				continue
+			var depth := skin.boundary(point,outward,.021,.145,slot)
+			if not is_finite(depth):
+				continue
+			# If the authored face already intersects skin, this fallback
+			# leaves it alone rather than pushing a larger region inward.
+			scale = minf(scale,clampf((-depth-.004)/along,0.,1.))
+		safety[i] = minf(safety[i],scale)
+		safety[j] = minf(safety[j],scale)
+		safety[k] = minf(safety[k],scale)
+	var result := PackedVector3Array()
+	for idx: int in weld_ids:
+		result.append(-dirs[idx]*pull[idx]*safety[idx])
+	return result
+
+static func _seat(node: MeshInstance3D, body: PSXFemaleBody, skin: CollisionSurface,
+		slot: String, rails: Dictionary, air: float, pose_key: Array) -> void:
+	var source := node.get_meta(ARMOR_ORIGINAL,node.mesh) as ArrayMesh
+	if source == null or node.get_meta(ARMOR_SEAT_KEY,[]) == pose_key:
+		return
+	node.set_meta(ARMOR_SEAT_KEY,pose_key)
+	var weights := _weights(node)
+	var fitted := ArrayMesh.new()
+	for i in source.get_blend_shape_count():
+		fitted.add_blend_shape(source.get_blend_shape_name(i))
+	fitted.set_blend_shape_mode(source.get_blend_shape_mode())
+	var to_mesh := (body.global_transform.affine_inverse()*node.global_transform).basis.inverse()
+	var changed := false
+	# Solve all material surfaces together. Imported hard normals and atlas
+	# seams can duplicate a position across surfaces, not just within one.
+	var all_points := PackedVector3Array()
+	var all_rest := PackedVector3Array()
+	var faces := PackedInt32Array()
+	var starts := PackedInt32Array()
+	for surface in source.get_surface_count():
+		starts.append(-1)
+		if source.surface_get_primitive_type(surface) != Mesh.PRIMITIVE_TRIANGLES:
+			continue
+		var arrays := source.surface_get_arrays(surface)
+		var start := all_points.size()
+		starts[surface] = start
+		var rest: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		all_rest.append_array(rest)
+		all_points.append_array(_pose_points(node,body,true,surface))
+		var ids: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if ids.is_empty():
+			for i in rest.size():
+				faces.append(start+i)
+		else:
+			for i in ids:
+				faces.append(start+i)
+	var solved := _seat_surface(all_points,all_rest,faces,skin,slot,rails,air)
+	for surface in source.get_surface_count():
+		var arrays := source.surface_get_arrays(surface)
+		var morphs := source.surface_get_blend_shape_arrays(surface)
+		var rest: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		if starts[surface] >= 0:
+			var off := solved.slice(starts[surface],starts[surface]+rest.size())
+			var seated := rest.duplicate()
+			for i in off.size():
+				off[i] = to_mesh*off[i]
+				seated[i] += off[i]
+				changed = changed or off[i].length_squared() > .00000025
+			arrays[Mesh.ARRAY_VERTEX] = seated
+			if source.get_blend_shape_mode() == Mesh.BLEND_SHAPE_MODE_NORMALIZED:
+				for target: Array in morphs:
+					var verts: PackedVector3Array = target[Mesh.ARRAY_VERTEX]
+					if verts.size() == off.size():
+						for i in verts.size():
+							verts[i] += off[i]
+						target[Mesh.ARRAY_VERTEX] = verts
+		fitted.add_surface_from_arrays(source.surface_get_primitive_type(surface),arrays,morphs)
+		fitted.surface_set_material(surface,source.surface_get_material(surface))
+	if changed:
+		node.set_meta(ARMOR_ORIGINAL,source)
+		node.mesh = fitted
+	elif node.mesh != source:
+		node.mesh = source
+	for i in weights.size():
+		node.set_blend_shape_value(i,weights[i])
+
 static func apply(body: PSXFemaleBody, eq, live: Dictionary) -> void:
 	var grouped := _find_items(body,eq,live)
 	var signature := []
@@ -381,28 +622,24 @@ static func apply(body: PSXFemaleBody, eq, live: Dictionary) -> void:
 	for item: Node3D in grouped.values():
 		signature.append(item.get_instance_id())
 	var profile := body.get_profile()
+	var pose_key := []
 	for key: String in FIT_KEYS:
-		signature.append(profile.get(key,0))
+		pose_key.append(profile.get(key,0))
+	signature.append_array(pose_key)
 	if body.get_meta("wardrobe_fit_signature",[]) == signature:
 		return
 	body.set_meta("wardrobe_fit_signature",signature)
-	var shells := {}
-	for slot: String in ARMOR:
-		if grouped.has(slot):
-			var shell := CollisionSurface.new()
-			_append_node(shell,grouped[slot],body)
-			shell.index()
-			if shell.valid:
-				shells[slot] = shell
 	var processed := {}
-	if shells.is_empty():
-		for slot: String in TARGETS:
+	if not ARMOR.any(func(slot: String) -> bool: return grouped.has(slot)):
+		for slot: String in TARGETS + ["coat"]:
 			var bare: Node3D = grouped.get(slot)
 			if bare != null and not processed.has(bare):
 				processed[bare] = true
 				for part: MeshInstance3D in _meshes(bare):
 					_restore(part)
 		return
+	# Use the same underlying body surface for all slot solves. Results do
+	# not depend on the order or size of whatever top/bottom was equipped.
 	var skin := CollisionSurface.new()
 	for part: MeshInstance3D in _meshes(body.get_node("Geometry") as Node3D):
 		if String(part.name).to_lower().ends_with("body"):
@@ -410,6 +647,22 @@ static func apply(body: PSXFemaleBody, eq, live: Dictionary) -> void:
 			break
 	skin.index()
 	var rails := _rails(body)
+	var shells := {}
+	for slot: String in ARMOR:
+		if not grouped.has(slot):
+			continue
+		var item: Dictionary = eq.entry(eq.owner_of(slot))
+		# Allow intentional separate utility geometry to reserve more air
+		# without changing the solver for a single outfit combination.
+		var air := clampf(float(item.get("armor_clearance_m",SEAT_AIR[slot])),.006,.045)
+		var seat_key := pose_key + [slot,air]
+		for part: MeshInstance3D in _meshes(grouped[slot]):
+			_seat(part,body,skin,slot,rails,air,seat_key)
+		var shell := CollisionSurface.new()
+		_append_node(shell,grouped[slot],body)
+		shell.index()
+		if shell.valid:
+			shells[slot] = shell
 	for slot: String in TARGETS:
 		var cloth: Node3D = grouped.get(slot)
 		if cloth == null or processed.has(cloth):
@@ -427,3 +680,7 @@ static func apply(body: PSXFemaleBody, eq, live: Dictionary) -> void:
 				applicable[zone] = shells[zone]
 		for part: MeshInstance3D in _meshes(cloth):
 			_fit(part,body,applicable,rails,skin,zones)
+	var coat: Node3D = grouped.get("coat")
+	if coat != null and not processed.has(coat):
+		for part: MeshInstance3D in _meshes(coat):
+			_fit(part,body,shells,rails,skin,ARMOR,true)

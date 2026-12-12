@@ -138,7 +138,7 @@ def chest(o):
                      (-.068,1.187),(-.089,1.179),(-.111,1.210)])
     # Side lobes and raised center remain close to the approved torso profile.
     first=len(o.p)
-    o.panel(outline,'torso',6,gap=.013,rise=.014,wall=.008,bevel=.88,soft=.003)
+    o.panel(outline,'torso',6,gap=.010,rise=.010,wall=.008,bevel=.88,soft=.003)
     last=len(o.p)
     # Take the depth envelope separately on each anatomy. It bridges the
     # sternum without borrowing the female bust projection on the male fit.
@@ -155,7 +155,7 @@ def chest(o):
         dy=np.interp(py,rg,front)
         # First row is the underlying edge, exterior ring is built proud.
         n=len(outline)
-        min_depth=np.tile([-.002,-.002,.010,.010,.010,.010,.016,.016,.016,.016,.017],n)
+        min_depth=np.tile([-.003,-.003,.007,.007,.007,.007,.011,.011,.011,.011,.012],n)
         central=abs(xyz[:,0])<.117
         xyz[central,2]=np.maximum(xyz[central,2],(dy+min_depth)[central])
         pos[first:last]=list(xyz)
@@ -170,9 +170,9 @@ def chest(o):
         for back in (False,True):
             xy=np.array([(.072,1.371),(.093,1.369),(.094,1.301),(.074,1.294)])
             xy[:,0]*=s
-            o.panel(xy,'torso',9,gap=.013,rise=.006,wall=.003,bevel=.96,back=back)
+            o.panel(xy,'torso',9,gap=.009,rise=.005,wall=.003,bevel=.96,back=back)
         o.panel(rig.octagon(s*.081,1.318,.029,.022,.13,lean=s*.009),
-                'torso',9,gap=.021,rise=.006,wall=.003,bevel=.94)
+                'torso',9,gap=.014,rise=.006,wall=.003,bevel=.94)
 
 def shoulders(o):
     b=o.b;x,y,r=b.x,b.y,b.raw
@@ -200,12 +200,12 @@ def case(o,s):
 def legs(o):
     b=o.b;x,y=b.x,b.y
     for low,high in ((.717,.748),(.671,.706),(.491,.522)):
-        geo.cloth_shell(o,(y-low,high-y,abs(x)-.027,.201-abs(x)),.020,
+        geo.cloth_shell(o,(y-low,high-y,abs(x)-.027,.201-abs(x)),.014,
                         tile=9,plate_wrap=(10,65))
     for s in (-1,1):
         case(o,s)
         o.panel(rig.octagon(s*.099,.506,.095,.150,.22,lean=s*.012),
-                'legs',11,rise=.021,wall=.012,gap=.014,bevel=.80,guard=True)
+                'legs',11,rise=.021,wall=.012,gap=.011,bevel=.80,guard=True)
 
 PARTS=dict(top=top,bottom=bottom,chest_armor=chest,shoulders=shoulders,legs=legs)
 

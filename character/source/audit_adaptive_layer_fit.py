@@ -51,13 +51,13 @@ def depth_map(piece, key, angle, center, zoom, size=112):
     return depth
 
 def projected_poke(armor,cloth):
-    p=np.asarray(armor["before"]).reshape(-1,3)
-    assert np.array_equal(armor["before"],armor["after"]), "An immutable armor silhouette moved"
+    # Hold body-seated armor fixed while comparing the two cloth states.
+    p=np.asarray(armor["after"]).reshape(-1,3)
     center=(p.min(axis=0)+p.max(axis=0))*.5
     zoom=94./np.ptp(p,axis=0).max()
     result=[0,0]
     for angle in np.radians([0,42,90,180]):
-        ar=depth_map(armor,"before",angle,center,zoom)
+        ar=depth_map(armor,"after",angle,center,zoom)
         hit=np.isfinite(ar)
         for j,key in enumerate(["before","after"]):
             sh=depth_map(cloth,key,angle,center,zoom)

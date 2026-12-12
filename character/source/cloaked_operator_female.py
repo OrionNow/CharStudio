@@ -511,8 +511,8 @@ def vest_pouch(o,cx):
     points=rig.octagon(cx,1.125,.051,.092,.13)
     uv=rig.tile_uv(10,(points[:,0]-points[:,0].min())/np.ptp(points[:,0]),
                    (points[:,1].max()-points[:,1])/np.ptp(points[:,1]))
-    outer=np.c_[points,.178+(points[:,1]-1.11)*.07]
-    back=outer.copy();back[:,2]-=.039
+    outer=np.c_[points,.158+(points[:,1]-1.11)*.07]
+    back=outer.copy();back[:,2]-=.031
     inner=outer.mean(axis=0)+(outer-outer.mean(axis=0))*.89
     inner[:,2]+=.005
     anchor=o.b.anchors([(cx,1.121)],"torso")[0]
@@ -534,18 +534,18 @@ def vest_pouch(o,cx):
 def webbing_plate(o):
     b=o.b;a=abs(b.x);y=b.y;z=b.z; S=rig.smooth
     # Body-con matte padded vest shell; visible through front opening and around the flanks.
-    cloth_shell(o,(y-1.039,1.357-y,.138-a),.029,tile=9)
+    cloth_shell(o,(y-1.039,1.357-y,.138-a),.014,tile=9)
     # Webbing curves over each shoulder. Front/back triangles follow garment morphs.
     for sg in (-1,1):
-        path=np.array([[sg*.070,1.070,.141],[sg*.086,1.204,.199],[sg*.095,1.295,.153],[sg*.099,1.336,.086],
-                       [sg*.095,1.387,.028],[sg*.084,1.348,-.059],[sg*.075,1.252,-.089],[sg*.066,1.094,-.085]])
+        path=np.array([[sg*.070,1.070,.124],[sg*.086,1.204,.179],[sg*.095,1.295,.138],[sg*.099,1.336,.074],
+                       [sg*.095,1.372,.027],[sg*.084,1.340,-.047],[sg*.075,1.252,-.076],[sg*.066,1.094,-.073]])
         width=np.array([.019,.017,.018,.018,.018,.016,.015,.014])
         rows=np.stack((path-np.c_[width,np.zeros(len(width)),np.zeros(len(width))],path+np.c_[width,np.zeros(len(width)),np.zeros(len(width))]),axis=1)
         strip(o,rows,9,'torso')
     for cx in (-.058,0,.058):
         vest_pouch(o,cx)
     # Back plate has a low silhouette and muted ribbon seams.
-    torso_panel(o,0,1.198,.171,.195,9,.032,.013,back=True)
+    torso_panel(o,0,1.198,.171,.195,9,.016,.009,back=True)
 
 def utility_belt(o):
     b=o.b;x,y,z,r=b.x,b.y,b.z,b.raw
@@ -561,12 +561,12 @@ def leg_kit(o):
     S=rig.smooth; a=abs(x)
     # Two short straps per leg; they follow thigh and hip sliders individually.
     for yy in (.830,.759):
-        cloth_shell(o,(y-(yy-.013),yy+.015-y,a-.034,.224-a),.027,tile=9)
+        cloth_shell(o,(y-(yy-.013),yy+.015-y,a-.034,.224-a),.015,tile=9)
     for sg in (-1,1):
-        torso_panel(o,sg*.154,.801,.060,.139,10,.037,.027,'legs')
-        torso_panel(o,sg*.102,.517,.108,.156,11,.036,.024,'legs')
-        cloth_shell(o,(y-.474,.55-y,a-.034,.217-a),.024,tile=9)
-        torso_panel(o,sg*.091,.829,.030,.033,11,.038,.013,'legs')
+        torso_panel(o,sg*.154,.801,.060,.139,10,.022,.024,'legs')
+        torso_panel(o,sg*.102,.517,.108,.156,11,.019,.020,'legs')
+        cloth_shell(o,(y-.474,.55-y,a-.034,.217-a),.015,tile=9)
+        torso_panel(o,sg*.091,.829,.030,.033,11,.020,.010,'legs')
 
 def gloves(o):
     b=o.b;x,y,z,r=b.x,b.y,b.z,b.raw

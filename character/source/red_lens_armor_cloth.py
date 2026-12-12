@@ -84,57 +84,57 @@ def bottom(o):
 
 def chest(o):
     b=o.b;x,y=b.x,b.y
-    cf.cloth_shell(o,(y-1.02,1.36-y,.159-abs(x)),.022,9)
+    cf.cloth_shell(o,(y-1.02,1.36-y,.159-abs(x)),.010,9)
     for sign in (-1,1):
         outline=np.array([[0,1.306],[.032,1.325],[.113,1.308],[.141,1.274],
                           [.119,1.199],[.036,1.170],[.014,1.192]]) * [sign,1]
-        o.panel(outline,'torso',8,rise=.036,wall=.009,gap=.031,bevel=.79,soft=.002,breastplate=False)
+        o.panel(outline,'torso',8,rise=.027,wall=.008,gap=.016,bevel=.79,soft=.002,breastplate=False)
         for yy,xx in [(1.153,.077),(1.108,.071),(1.063,.068)]:
             o.panel(rig.octagon(sign*xx,yy,.132,.045,.20,lean=sign*.010),'torso',11,
-                    rise=.016,wall=.009,gap=.038,bevel=.83,soft=.003)
-        cf.torso_panel(o,sign*.082,1.337,.045,.086,12,.025,.013,'shoulder')
-        cf.torso_panel(o,sign*.087,1.331,.052,.093,12,.024,.013,'shoulder',True)
+                    rise=.012,wall=.007,gap=.017,bevel=.83,soft=.003)
+        cf.torso_panel(o,sign*.082,1.337,.045,.086,12,.013,.008,'shoulder')
+        cf.torso_panel(o,sign*.087,1.331,.052,.093,12,.013,.008,'shoulder',True)
     for yy,w,h in [(1.279,.248,.133),(1.167,.223,.089),(1.101,.193,.049)]:
-        o.panel(rig.octagon(0,yy,w,h,.24),'torso',8,back=True,rise=.027,wall=.014,
-                gap=.031,bevel=.79,soft=.004)
-    cf.torso_panel(o,0,1.240,.034,.130,12,.050,.006,'torso',True)
+        o.panel(rig.octagon(0,yy,w,h,.24),'torso',8,back=True,rise=.021,wall=.010,
+                gap=.014,bevel=.79,soft=.004)
+    cf.torso_panel(o,0,1.240,.034,.130,12,.029,.006,'torso',True)
 
 def shoulders(o):
     b=o.b;X=abs(b.x);r=b.raw
-    for lo,hi,pad,tile in [(48,82,.041,8),(64,87,.044,6),(80,94,.036,7)]:
+    for lo,hi,pad,tile in [(48,82,.022,8),(64,87,.024,6),(80,94,.019,7)]:
         # Push out the shield-like cap without moving its torso seam.
         start=len(o.p)
         cf.cloth_shell(o,(r-lo,hi-r,X-.143,np.maximum(b.y-1.222,X-.213)),pad,
                        tile,plate_wrap=(lo,hi))
         for i in range(start,len(o.p)):
             x=o.p[i][0]
-            extra=np.sign(x)*.019*rig.smooth(abs(x),.170,.241)
+            extra=np.sign(x)*.008*rig.smooth(abs(x),.170,.241)
             o.p[i][0]+=extra
             o.fit_p[i][0]+=extra
 
 def arms(o):
     b=o.b;X=abs(b.x);r=b.raw
-    for lo,hi,pad,tile in [(149,198,.025,8),(149,166,.032,6),(187,201,.029,7)]:
+    for lo,hi,pad,tile in [(149,198,.013,8),(149,166,.019,6),(187,201,.017,7)]:
         cf.cloth_shell(o,(r-lo,hi-r,X-.201),pad,tile,plate_wrap=(lo,hi))
 
 def legs(o):
     b=o.b;y=b.y;X=abs(b.x)
     for center in (.810,.751):
-        cf.cloth_shell(o,(y-center+.013,center+.014-y,X-.018,.222-X),.023,9)
-    cf.cloth_shell(o,(y-.409,.479-y,X-.032,.212-X),.026,14)
+        cf.cloth_shell(o,(y-center+.013,center+.014-y,X-.018,.222-X),.014,9)
+    cf.cloth_shell(o,(y-.409,.479-y,X-.032,.212-X),.016,14)
     # Reserve the added volume for outer mid-calf, fading near both cuffs.
     calf_window=rig.smooth(y,.225,.284)*(1-rig.smooth(y,.326,.384))
     outer=rig.smooth(X,.092,.139)
-    cf.cloth_shell(o,(y-.201,.386-y,X-.024,.207-X),.019+.018*calf_window*outer,9)
-    cf.cloth_shell(o,(y-.249,.278-y,X-.024,.207-X),.025,12)
+    cf.cloth_shell(o,(y-.201,.386-y,X-.024,.207-X),.013+.010*calf_window*outer,9)
+    cf.cloth_shell(o,(y-.249,.278-y,X-.024,.207-X),.016,12)
     for s in (-1,1):
         side_utility_case(o,s)
         o.panel(rig.octagon(s*.087,.466,.104,.103,.24),'legs',7,rise=.021,wall=.009,
-                gap=.031,bevel=.81,soft=.001,guard=True)
+                gap=.016,bevel=.81,soft=.001,guard=True)
         o.panel(rig.octagon(s*.089,.325,.093,.158,.24,lean=s*.008),'legs',9,
-                back=True,rise=.011,wall=.007,gap=.026,bevel=.76,soft=.002)
+                back=True,rise=.011,wall=.007,gap=.015,bevel=.76,soft=.002)
         o.panel(rig.octagon(s*.091,.305,.094,.227,.23,lean=s*.005),'legs',11,
-                rise=.024,wall=.012,gap=.026,bevel=.77,soft=.003,guard=True)
+                rise=.024,wall=.012,gap=.015,bevel=.77,soft=.003,guard=True)
 
 def build_pair(f,m,pairs,key,make):
     a=Anchored(f,m,pairs,key); make(a)

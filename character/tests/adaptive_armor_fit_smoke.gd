@@ -17,6 +17,7 @@ func check(ok: bool, label: String) -> void:
 		push_error(label)
 
 func _run() -> void:
+	_synthetic_seating()
 	for base: String in ["female", "male"]:
 		await _base(base)
 	if not export_path.is_empty():
@@ -27,8 +28,37 @@ func _run() -> void:
 		else:
 			failures += 1
 	if failures == 0:
-		print("Original armor mesh, fabric compression/restoration, native morphs and stable saves passed.")
+		print("Body-seated armor, fabric compression/restoration, native morphs and stable saves passed.")
 	quit(1 if failures else 0)
+
+func _synthetic_seating() -> void:
+	# This loose unregistered plate stands in for a future asset. Its correct
+	# fit is discoverable from geometry and its slot, not an item name.
+	var plate := PackedVector3Array([Vector3(-.06,1.14,.15),Vector3(.06,1.14,.15),Vector3(.0,1.28,.15)])
+	var tris := PackedInt32Array([0,1,2])
+	var skin = _synthetic_skin(.08)
+	var AIR := .014
+	var out := Fitter._seat_surface(plate,plate,tris,skin,"chest_armor",{},AIR)
+	for i in out.size():
+		check(out[i].z<-.011 and out[i].length()<=.0401,"A new loose chest plate automatically seats against the base")
+	var raised = _synthetic_skin(.147)
+	var floor := Fitter._seat_surface(plate,plate,tris,raised,"chest_armor",{},AIR)
+	check(floor[0].length()<out[0].length()*.2,"A bulging face interior prevents sinking despite clearance at plate corners")
+	var near := PackedVector3Array([Vector3(-.06,1.14,.09),Vector3(.06,1.14,.09),Vector3(.0,1.28,.09)])
+	var near_move := Fitter._seat_surface(near,near,tris,skin,"chest_armor",{},AIR)
+	check(near_move[0].is_zero_approx() and near_move[1].is_zero_approx() and near_move[2].is_zero_approx(),"A close plate is left alone")
+
+func _synthetic_skin(peak: float) -> RefCounted:
+	var p := PackedVector3Array([Vector3(-.12,1.11,.08),Vector3(.12,1.11,.08),
+		Vector3(.12,1.33,.08),Vector3(-.12,1.33,.08),Vector3(0.,1.1866667,peak)])
+	var f := PackedInt32Array([0,1,4,1,2,4,2,3,4,3,0,4])
+	var n := PackedVector3Array()
+	n.resize(p.size())
+	n.fill(Vector3.FORWARD * -1.)
+	var s := Fitter.CollisionSurface.new()
+	s.append(p,f,n)
+	s.index()
+	return s
 
 func _base(base: String) -> void:
 	var male := base == "male"
@@ -70,9 +100,15 @@ func _base(base: String) -> void:
 			var sample := {}
 			for slot: String in grouped:
 				var part: MeshInstance3D = Fitter._meshes(grouped[slot]).front()
-				if Fitter.ARMOR.has(slot) or slot=="coat":
-					check(not part.has_meta(Fitter.ORIGINAL),label+" leaves authored armor and outer-coat resources untouched")
-					check(Fitter._pose_points(part,body,true,0)==Fitter._pose_points(part,body,false,0),label+" preserves armor and outer-coat silhouette")
+				if slot=="coat":
+					var pre := Fitter._pose_points(part,body,true,0)
+					var now := Fitter._pose_points(part,body,false,0)
+					var local := pre.size()==now.size()
+					for i in mini(pre.size(),now.size()):
+						local = local and pre[i].distance_to(now[i])<=.0106
+					check(local and not part.has_meta(Fitter.ARMOR_ORIGINAL),label+" outer-coat relief is local and limited to 1 cm")
+				if Fitter.ARMOR.has(slot):
+					_assert_seat(part,body,slot,label)
 				if Fitter.TARGETS.has(slot):
 					var original := part.get_meta(Fitter.ORIGINAL,part.mesh) as ArrayMesh
 					check(original.get_blend_shape_count()==part.mesh.get_blend_shape_count(), label + " retains native morphs")
@@ -93,14 +129,49 @@ func _base(base: String) -> void:
 	var armor: MeshInstance3D = Fitter._meshes(main.equipment_meshes[red+"chest_armor"]).front()
 	var fitted_top: MeshInstance3D = Fitter._meshes(main.equipment_meshes[tech]).front()
 	var original_top: ArrayMesh = fitted_top.get_meta(Fitter.ORIGINAL,null)
-	check(not armor.has_meta(Fitter.ORIGINAL),"Armor keeps its original mesh")
-	check(original_top != null and fitted_top.mesh!=original_top,"Underlying jacket tucks rather than expanding armor")
+	var seated := Fitter._pose_points(armor,body,false,0)
+	eq.remove("top")
+	Fitter.apply(body,eq,main.equipment_meshes)
+	check(Fitter._pose_points(armor,body,false,0)==seated,"Removing the top cannot move the armor")
+	check(eq.equip_group([tech]),"Reattach the jacket")
+	Fitter.apply(body,eq,main.equipment_meshes)
+	check(Fitter._pose_points(armor,body,false,0)==seated,"Adding cloth cannot expand the body-seated armor")
+	fitted_top = Fitter._meshes(main.equipment_meshes[tech]).front()
+	original_top = fitted_top.get_meta(Fitter.ORIGINAL,null)
+	check(original_top != null and fitted_top.mesh!=original_top,"Underlying jacket tucks under the plate")
 	eq.remove("chest_armor")
 	check(fitted_top.mesh==original_top,"Removing armor restores the jacket in place")
+	eq.restore([])
+	check(eq.equip_group([red+"chest_armor",red+"arms",coat,tech]),"Fit an open outer coat on top of the armor")
+	Fitter.apply(body,eq,main.equipment_meshes)
+	var coat_mesh: MeshInstance3D = Fitter._meshes(main.equipment_meshes[coat]).front()
+	var original_coat: ArrayMesh = coat_mesh.get_meta(Fitter.ORIGINAL,coat_mesh.mesh)
+	eq.remove("chest_armor")
+	eq.remove("arms")
+	Fitter.apply(body,eq,main.equipment_meshes)
+	check(is_instance_valid(coat_mesh) and coat_mesh.mesh == original_coat,"Removing every plate restores the coat in place")
 	if not export_path.is_empty():
 		evidence.append({"base":base,"cases":notes})
 	main.queue_free()
 	await process_frame
+
+func _assert_seat(part: MeshInstance3D, body: PSXFemaleBody, slot: String, label: String) -> void:
+	var original: ArrayMesh = part.get_meta(Fitter.ARMOR_ORIGINAL,part.mesh)
+	var rails := Fitter._rails(body)
+	check(original.get_blend_shape_count()==part.get_blend_shape_count(),label+" armor retains native morphs")
+	for surface in original.get_surface_count():
+		var before := Fitter._pose_points(part,body,true,surface)
+		var after := Fitter._pose_points(part,body,false,surface)
+		var in_only := before.size()==after.size()
+		for i in mini(before.size(),after.size()):
+			var offset := after[i]-before[i]
+			if offset.length_squared()<.0000000025:
+				continue
+			if offset.dot(Fitter._ray(before[i],slot,rails))>.0005 or offset.length()>float(Fitter.SEAT_LIMIT[slot])+.0005:
+				in_only = false
+		check(in_only,label+" "+slot+" moves only inward within its allowance")
+		check(original.surface_get_arrays(surface)[Mesh.ARRAY_INDEX] == part.mesh.surface_get_arrays(surface)[Mesh.ARRAY_INDEX],label+" armor retains indices")
+		check(original.surface_get_arrays(surface)[Mesh.ARRAY_TEX_UV] == part.mesh.surface_get_arrays(surface)[Mesh.ARRAY_TEX_UV],label+" armor retains UVs")
 
 func _record(part: MeshInstance3D, body: PSXFemaleBody) -> Dictionary:
 	var before := Fitter._pose_points(part,body,true,0)

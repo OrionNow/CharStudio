@@ -316,7 +316,10 @@ def fit_harness(p, body, sex, plate_end):
             # Keep the belt bands clear of the sleeves and in continuous
             # contact with the hanging chest plate edges instead of opening spikes.
             projected*=.88
-        fitted[i]=[x+np.sign(x)*.010*wrap,y,z+projected]
+        # The offset channel carries plate, webbing, and buckle relief,
+        # not clearance for an assumed bulky jacket. Preserve that relief
+        # while moving its whole depth stack closer to the wearer.
+        fitted[i]=[x+np.sign(x)*.006*wrap,y,.64*z+projected]
         for k,v in all_targets.items():
             shift=ww@body[3][k]["POSITION"][ids]
             if direction<0 and k in ("BustPlus","BustMinus"):

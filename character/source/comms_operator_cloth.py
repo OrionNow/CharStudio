@@ -195,15 +195,15 @@ def legs(o):
     b=o.b;x,y,z=b.x,b.y,b.z
     # Both thigh bands live on the same right leg; left cargo is sewn to pants.
     for yy in (.823,.754):
-        builder.cloth_shell(o,(y-(yy-.012),yy+.013-y,-x-.033,.218+x),.038,tile=9)
-        o.panel(rig.octagon(-.098,yy,.027,.031,.17),'legs',15,rise=.012,wall=.006,gap=.036,bevel=.78,soft=.001)
+        builder.cloth_shell(o,(y-(yy-.012),yy+.013-y,-x-.033,.218+x),.018,tile=9)
+        o.panel(rig.octagon(-.098,yy,.027,.031,.17),'legs',15,rise=.012,wall=.006,gap=.018,bevel=.78,soft=.001)
     thigh_case(o)
     # Paired faceted knee plates cover only the visible front silhouette.
     # Calf folds and the dark rear attachment straps stay separate.
-    builder.cloth_shell(o,(y-.466,.529-y,abs(x)-.026,.183-abs(x)),.031,tile=9)
+    builder.cloth_shell(o,(y-.466,.529-y,abs(x)-.026,.183-abs(x)),.017,tile=9)
     for s in (-1,1):
         pts=rig.octagon(s*.094,.505,.112,.156,.19)
-        o.panel(pts,'legs',11,rise=.027,wall=.018,gap=.032,bevel=.81,soft=.0015,guard=True)
+        o.panel(pts,'legs',11,rise=.023,wall=.012,gap=.018,bevel=.81,soft=.0015,guard=True)
 
 PARTS={'top':shirt,'bottom':pants,'legs':legs}
 
