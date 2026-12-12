@@ -5,6 +5,7 @@ const Ruler = preload("res://character/studio/ruler.gd")
 const ShapeFiles = preload("res://character/studio/shape_files.gd")
 const Equipment = preload("res://character/studio/equipment.gd")
 const EquipmentInventory = preload("res://character/studio/equipment_inventory.gd")
+const ArmorFit = preload("res://character/studio/armor_layer_fit.gd")
 const PAPER := Color("#1e202b")
 const INK := Color("#f4f2fb")
 const MUTED := Color("#b3b4c9")
@@ -31,6 +32,7 @@ var inventory_button: Button
 var sidebar: Control
 var sidebar_rule: Control
 var equipment_meshes := {}
+var _fit_timer: Timer
 var swatches := {}
 var names := {}
 var color_controls: VBoxContainer
@@ -96,6 +98,11 @@ func _ready() -> void:
 	files.equipment = equipment
 	add_child(files)
 	stage.view_changed.connect(_set_view_active)
+	_fit_timer = Timer.new()
+	_fit_timer.one_shot = true
+	_fit_timer.wait_time = .12
+	_fit_timer.timeout.connect(func() -> void: ArmorFit.apply(stage.body, equipment, equipment_meshes))
+	add_child(_fit_timer)
 	stage.body.profile_changed.connect(_reflect_profile)
 	_reflect_profile(stage.body.get_profile())
 	_set_view_active("Front")
@@ -443,6 +450,7 @@ func _apply_equipment() -> void:
 static func sync_equipment_meshes(body: PSXFemaleBody, loadout: Equipment, meshes: Dictionary) -> void:
 	body.set_equipment_hair_covered(loadout.hair_covered())
 	var visible := loadout.visible_scene_items()
+	body.set_equipment_lab_coat(bool(loadout.entry(loadout.owner_of("coat")).get("lab_coat",false)))
 	for id: String in meshes.keys():
 		var node: Node3D = meshes[id]
 		if visible.has(id) and node.get_meta("equipment_scene", null) == visible[id]:
@@ -455,12 +463,18 @@ static func sync_equipment_meshes(body: PSXFemaleBody, loadout: Equipment, meshe
 			continue
 		var packed: PackedScene = visible[id]
 		var node := packed.instantiate()
+		var shader_slot: Array = loadout.entry(id).get("shader_slot", [])
+		if shader_slot.size() == 2 and node is Node3D:
+			var mat := body.garment_material(shader_slot[0],shader_slot[1])
+			for part: MeshInstance3D in ArmorFit._meshes(node):
+				part.material_override = mat
 		if node is Node3D and body.attach_outfit(node):
 			node.set_meta("equipment_scene", packed)
 			meshes[id] = node
 		else:
 			node.free()
 			push_warning("Equipment scene does not contain attachable geometry: " + id)
+	ArmorFit.apply(body,loadout,meshes)
 
 func _style_picker(picker: OptionButton) -> void:
 	picker.custom_minimum_size.y=40
@@ -609,6 +623,8 @@ func _select_pose(index: int) -> void:
 	stage.body.set_parameter("pose", index)
 
 func _reflect_profile(profile: Dictionary) -> void:
+	if _fit_timer != null:
+		_fit_timer.start()
 	for i in poses.size():
 		_button_state(poses[i], i == int(profile.pose))
 	for key: String in sliders:

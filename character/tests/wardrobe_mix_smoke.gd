@@ -105,26 +105,6 @@ func _run_base(base: String) -> void:
 					check(not render_channels.has(channel), label + " silently shares legacy channel " + channel)
 					render_channels[channel] = id
 			active_pairs.append([a,b])
-	# Test authored blockers and the automatic return of the same equipment.
-	for id: String in ids:
-		var item := eq.entry(id)
-		for blocker: String in item.get("fit_excludes", []):
-			eq.restore([])
-			check(eq.equip_group([id,blocker]), id + " retains both selections")
-			check(eq.hidden_by().get(id) == blocker and not eq.hidden_by().has(blocker),
-				id + " stows without removing the underlying garment")
-			check(eq.slot_status(item.slots[0], eq.hidden_by()).begins_with("No fit over: "),
-				id + " explains why it is stowed")
-			eq.remove(eq.entry(blocker).slots[0])
-			check(eq.owner_of(item.slots[0]) == id and not eq.hidden_by().has(id),
-				id + " automatically returns after removing the blocking garment")
-			source.restore([])
-			check(source.equip_group([id,blocker]) and not studio.equipment_meshes.has(id),
-				id + " does not render incompatible armor in the creator")
-			check(studio.inventory.rows[item.slots[0]].text.ends_with("No fit"),
-				id + " surfaces no-fit status in the inventory")
-			source.remove(eq.entry(blocker).slots[0])
-			check(studio.equipment_meshes.has(id), id + " remounts in the live creator")
 	var red_prefix := "current/red_lens_armor/" + base + "/"
 	eq.restore([])
 	check(eq.equip_group([red_prefix+"chest_armor", red_prefix+"legs", red_prefix+"top", red_prefix+"bottom"])

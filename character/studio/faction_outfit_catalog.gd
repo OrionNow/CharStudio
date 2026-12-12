@@ -71,16 +71,6 @@ static func designs(body: String) -> Array[Dictionary]:
 				entry.merge({"covers_hair": true, "hides": ["hat", "eyewear", "face", "ears"]})
 			elif key == "dress_uniform" and slot == "top":
 				entry["reveals_items"] = [prefix + "underwear_top"]
-			if key == "red_lens_armor":
-				if slot == "chest_armor":
-					entry["fit_excludes"] = ["current/field_technician/%s/top" % body]
-					if body == "female":
-						entry.fit_excludes.append("legacy/female/top_over/7")
-				elif slot == "legs":
-					entry["fit_excludes"] = ["current/comms_operator/%s/bottom" % body,
-						"current/cloaked_operator/%s/bottom" % body]
-					if body == "male":
-						entry.fit_excludes.append("legacy/male/bottom_over/3")
 			items[prefix + slot] = entry
 			assigned[slot] = true
 		if not def.required.all(func(s: String) -> bool: return assigned.has(s)):

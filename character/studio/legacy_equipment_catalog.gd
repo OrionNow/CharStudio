@@ -43,11 +43,11 @@ const FEMALE_TOP := {
 const MAP := {
 	F+"top_over/1": {"reveals_items":[F+"top_under/2"]},
 	F+"top_over/2": {"scene_path":"legacy_female/mechanic_jumpsuit", "reveals_items":[F+"mechanic/tank"]},
-	F+"top_over/3": {"covers_slots":["top","chest_armor","shoulders"]},
+	F+"top_over/3": {"scene_path":"coat","shader_slot":["top_over",3]},
 	F+"top_over/4": {"scene_path":"legacy_female_field/field_jacket"},
 	F+"bottom_over/2": {"scene_path":"legacy_female_field/field_trousers"},
 	F+"top_over/5": {"scene_path":"legacy_female/parade_tunic"},
-	F+"top_over/6": {"covers_slots":["top","bottom","waist","chest_armor","shoulders"], "keeps_visible":[F+"bottom_over/3"]},
+	F+"top_over/6": {"scene_path":"lab","shader_slot":["top_over",6],"lab_coat":true},
 	F+"top_over/7": {"layered_scenes":{F+"top_over/6":preload("res://character/assets/w115_casual_hoodie_under_lab.gltf")}},
 	F+"bottom_over/4": {"layered_scenes":{F+"top_over/6":preload("res://character/assets/w115_casual_shorts_under_lab.gltf")}},
 	F+"top_over/8": {"scene_path":"legacy_female/maid_dress"},
@@ -62,8 +62,7 @@ const MAP := {
 	M+"top_over/1": {"scene_path":"legacy_male_gear/service_tunic", "reveals_items":[M+"top_under/3"]},
 	M+"top_over/2": {"name":"Olive Field Jacket", "scene_path":"legacy_male_gear/field_jacket"},
 	M+"bottom_over/3": {"name":"Olive Field Trousers", "scene_path":"legacy_male_gear/field_trousers"},
-	M+"top_over/5": {"scene_path":"legacy_male_gear/navy_coat", "covers_slots":["top","bottom","waist","chest_armor","shoulders"],
-		"keeps_visible":[M+"bottom_over/6", M+"navy/crossbelt"]},
+	M+"top_over/5": {"scene_path":"legacy_male_gear/navy_coat"},
 	M+"head_over/3": {"hides":["hat","eyewear","ears"]},
 }
 # [Name, slot, GLTF relative to character/assets].

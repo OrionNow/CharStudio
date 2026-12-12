@@ -83,6 +83,7 @@ var _blink_sent := 0.0
 var _material := ShaderMaterial.new()
 var _hair_nodes: Array[MeshInstance3D] = []
 var _equipment_hair_covered := false
+var _equipment_lab_coat := false
 var _last_position: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _last_velocity: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 var _drop := Vector2.ZERO
@@ -211,7 +212,15 @@ func _update_clothing() -> void:
 	# The fitted dress tucks under this coat only, without enlarging the coat.
 	var sheath := uses_retro_face() and int(_profile.bottom_over)==3
 	_material.set_shader_parameter("lab_dress_active", sheath)
-	_write_weight("LabUnderCoat", float(sheath and int(_profile.top_over)==6))
+	_apply_lab_dress_fit()
+
+func _apply_lab_dress_fit() -> void:
+	_write_weight("LabUnderCoat", float(uses_retro_face() and int(_profile.bottom_over)==3
+		and (_equipment_lab_coat or int(_profile.top_over)==6)))
+
+func set_equipment_lab_coat(enabled: bool) -> void:
+	_equipment_lab_coat = enabled
+	_apply_lab_dress_fit()
 
 func garment_material(slot: String,index: int) -> ShaderMaterial:
 	if not _wardrobe_path(slot,index).is_empty(): return null # Imported material

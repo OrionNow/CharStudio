@@ -35,18 +35,19 @@ func _run() -> void:
 		"Show Nothing and all thirteen Legacy female presets")
 	inv.tile_state["outfit/Laboratory"].button.pressed.emit()
 	var profile: Dictionary = female.stage.body.get_profile()
-	check(e.equipped.size() == 8 and profile.head_under == 2 and profile.top_over == 6
+	check(e.equipped.size() == 8 and profile.head_under == 2 and profile.top_over == 0
+		and female.equipment_meshes.has("legacy/female/top_over/6")
 		and profile.bottom_over == 3 and profile.feet_under == 2 and profile.feet_over == 3
 		and profile.hands_under == 1 and profile.top_under == 0 and profile.bottom_under == 0,
 		"Laboratory tile equips exactly the six intended legacy pieces")
-	check(female.stage.body.equipped_meshes.size() == 4, "Laboratory glasses, coat, dress and shoes attach")
+	check(female.stage.body.equipped_meshes.size() == 3 and female.equipment_meshes.has("legacy/female/top_over/6"), "Laboratory glasses, independent coat, dress and shoes attach")
 	check("Occupied by: Belted sheath dress" in inv.rows["bottom"].tooltip_text
 		and "Hidden" in inv.rows["underwear_top"].text, "Dress occupies Bottom and hides but keeps underwear")
 	e.remove("shoes")
 	check(female.stage.body.get_profile().feet_under == 2, "Tights stay equipped when shoes are removed")
 	e.remove("bottom")
 	check(e.owner_of("top").is_empty() and female.stage.body.get_profile().top_under == 1
-		and female.stage.body.get_profile().top_over == 6, "Removing dress keeps coat and restores underwear")
+		and female.equipment_meshes.has("legacy/female/top_over/6"), "Removing dress keeps coat and restores underwear")
 	check(e.equip_group(e.LAB_ITEMS) and e.owner_of("top") == e.owner_of("bottom"),
 		"Repeated equip restores the complete preset without duplicates")
 	var save_lab := "user://equipment_lab_check.json"
@@ -146,14 +147,14 @@ func _run() -> void:
 	var shorts := "legacy/female/bottom_over/4"
 	check(e.equip_outfit(e.CASUAL_ITEMS) and e.equip(coat), "Coat equips over Casual Hoodie")
 	var coated: Dictionary = e.visible_scene_items()
-	check(coated.has(hoodie) and coated.has(shorts) and female.equipment_meshes.size() == 2,
+	check(coated.has(hoodie) and coated.has(shorts) and coated.has(coat) and female.equipment_meshes.size() == 3,
 		"Coat mounts both independently fitted underlayers")
 	check(e.hidden_by().get(striped) == shorts and not female.stage.body.equipped_meshes.has("bottom_under")
 		and female.stage.body.get_profile().feet_under == 3,
 		"Layered shorts still hide underwear but socks remain visible")
 
-	check(female.stage.body.get_profile().top_over == 6 and female.stage.body.get_profile().bottom_over == 0
-		and female.stage.body.equipped_meshes.has("top_over") and not female.stage.body.equipped_meshes.has("bottom_over"),
+	check(female.stage.body.get_profile().top_over == 0 and female.stage.body.get_profile().bottom_over == 0
+		and not female.stage.body.equipped_meshes.has("top_over") and not female.stage.body.equipped_meshes.has("bottom_over"),
 		"Original full meshes do not render in addition to fitted ones")
 	var hoodie_root: Node3D = female.equipment_meshes[hoodie]
 	var hoodie_fit := hoodie_root.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
@@ -166,15 +167,15 @@ func _run() -> void:
 	e.remove("coat")
 	check(female.equipment_meshes.is_empty() and female.stage.body.get_profile().top_over == 7
 		and female.stage.body.get_profile().bottom_over == 4, "Removing Coat restores both original garments")
-	check(female.files.open_shape(coat_path) == OK and female.equipment_meshes.size() == 2,
+	check(female.files.open_shape(coat_path) == OK and female.equipment_meshes.size() == 3,
 		"Reloading reconstructs both layered fits")
 	DirAccess.remove_absolute(coat_path)
 	e.catalog["unfitted"] = {"name": "Unfitted sweater", "category": "current", "slots": ["top"]}
-	check(e.equip("unfitted", true) and e.hidden_by().get("unfitted") == coat,
-		"Unfitted top stays equipped but never pokes through the coat")
+	check(e.equip("unfitted", true) and not e.hidden_by().has("unfitted"),
+		"An open coat keeps the selected top visible")
 	e.remove("coat")
 	check(e.owner_of("top") == "unfitted" and not e.hidden_by().has("unfitted"),
-		"An unapproved underlayer is restored after removing the coat")
+		"Removing an open coat leaves the selected top alone")
 	e.restore(null)
 
 	e.catalog["flared_skirt"] = {"name": "Sample open skirt", "category": "current",

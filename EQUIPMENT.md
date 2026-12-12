@@ -73,15 +73,11 @@ All five are available on both bases. Each has one shared design and material se
 
 Common boots, gloves, and square-buckle belts reuse the existing inventory IDs where they match. The flight collar is independent of the helmet slot, and the officer hats keep hair visible. Outfit references are delivered separately from the project.
 
-### Coat coverage
+### Adaptive layers
 
-The lab coat covers unfitted tops, bottoms, belts, and bulky chest and shoulder armor. The lab dress already has a compatible fit. Casual Hoodie and Casual Shorts automatically use fitted under-coat variants, keeping their original silhouettes when the coat comes off. A new item in a covered slot remains equipped but is hidden until it has an approved fit. The rule does not affect socks or shoes.
+Chest, shoulder, arm and leg armor adapt around the visible clothing below them. Open coats fit last around the assembled stack, without unequipping or hiding that stack. Fit changes are local to the character; the source meshes, item IDs, UVs, materials and body-slider channels stay intact. Removing the inner garment restores the authored armor when nothing else is underneath.
 
-For additional outer items, declare `covers_slots` and a visibility `priority`. Supply a fitted scene in the underlayer's `layered_scenes` for the specific outer item, or list the underlayer in the outer item's `keeps_visible` only if its existing mesh is already fitted. The variant replaces the legacy render channel while the outer item is on.
-
-### Default clipping hierarchy
-
-Outerwear resolves ahead of armor and accessories, then clothing, then base layers. Opaque **Top** and **Bottom** pieces hide their matching underwear by default, without unequipping it. Remove the opaque item to reveal the original selection again. Set `reveals_items` for a specifically fitted compatible underlayer, or `reveals_slots` when a garment intentionally leaves the entire base slot exposed. The hierarchy alone does not erase partially exposed layers: shoes do not hide socks, and the open coat displays approved underlayers normally. The documented coat coverage rule still handles unfitted tops and bottoms.
+The lab dress, hoodie and shorts still have their own authored coat-specific shapes. Other open-coat combinations use the shared fitting pass. An opaque Top or Bottom can still hide its matching underwear, and a closed helmet can still cover hair or accessories; those intentional visibility rules are separate from fitting.
 
 ### Slot behavior
 
