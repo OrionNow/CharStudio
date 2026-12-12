@@ -67,8 +67,16 @@ def top(o):
     # The short front depth cut avoids covering the jaw.
     cf.cloth_shell(o,(b.y-1.381,1.449-b.y,.122-abs(b.x),.077+np.clip((1.441-b.y)*2.9,0,.038)-b.z),
                    .013+.023*rig.smooth(abs(b.x),.052,.097),13)
-    cf.ring_piece(o,[(1.399,.014,.067,.069),(1.419,.013,.065,.066),
-                     (1.445,.013,.060,.061)],12,13,'torso',False)
+    seam=len(o.p)
+    cf.ring_piece(o,[(1.374,.014,.098,.081),(1.401,.014,.072,.070),
+                     (1.421,.013,.065,.066),(1.445,.013,.060,.061)],
+                   12,13,'torso',False)
+    for i in range(seam,len(o.p)):
+        x,y,z=o.p[i]
+        flare=1.-rig.smooth(y,1.396,1.445)
+        o.fit_p[i][0] += .025*flare*np.clip(x/.070,-1,1)
+        o.fit_p[i][1] += .021*flare
+        o.fit_p[i][2] += .013*flare*np.clip((z-.014)/.061,-1,1)
 
 def bottom(o):
     b=o.b

@@ -18,7 +18,7 @@ static func domain(key: String) -> Vector2:
 	return Vector2(-100,100)
 
 func config() -> Dictionary:
-	return {"bounds":bounds.duplicate(true),"gaps":gaps.duplicate()}
+	return {"bounds":bounds.duplicate(true),"gaps":gaps.duplicate(),"bust_range_version":1}
 
 func incident(key: String) -> Array:
 	var result := []
@@ -41,7 +41,7 @@ func load_settings(data: Variant, migrate_bust: bool = false) -> bool:
 		if not b is Array or b.size()!=2 or not num(b[0]) or not num(b[1]):
 			return false
 		# Upgrade historical default ranges, leaving intentional custom ranges alone.
-		if key=="bust" and migrate_bust and ((b[0] == -100 and b[1] == 25) or (b[0] == -50 and b[1] == 50)):
+		if key=="bust" and migrate_bust and data.get("bust_range_version", 0) == 0 and ((b[0] == -100 and b[1] == 25) or (b[0] == -50 and b[1] == 50)):
 			b = DEFAULTS.bust
 		if b[0]<hard.x or b[1]>hard.y or b[0]>b[1] or floor(b[0])!=b[0] or floor(b[1])!=b[1]:
 			return false

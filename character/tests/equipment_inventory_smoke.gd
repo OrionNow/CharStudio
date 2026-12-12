@@ -24,14 +24,15 @@ func _run() -> void:
 	check(inv.panel.get_global_rect().end.x <= female.stage.get_global_rect().position.x
 		and inv.rows["outfits"].get_global_rect().end.x <= inv.grid_scroll.get_global_rect().position.x,
 		"Categories are left of the item tile grid and the live character")
-	check(e.catalog.values().filter(func(item: Dictionary) -> bool: return item.category == "legacy").size() == 54 and e.archived_presets.size() == 13, "Female archive includes all wardrobe and presets")
+	check(e.catalog.values().filter(func(item: Dictionary) -> bool: return item.category == "legacy").size() >= 54 and e.outfits_for("legacy").size() == 13, "Female archive includes all wardrobe and presets")
 	check(e.equipped.size() == 2 and "Sports bra" in inv.rows["underwear_top"].tooltip_text
 		and "Boyshorts" in inv.rows["underwear_bottom"].tooltip_text, "Female default underwear")
-	check(e.items_for("top", "legacy").size() == 5 and not e.equip("legacy/female/top_over/8"),
-		"Only five mapped preset pieces appear under Top")
+	check(e.items_for("top", "legacy").has("legacy/female/top_over/8")
+		and not e.equip("legacy/female/bottom_over/1"),
+		"Legacy dresses are mapped, but the duplicate Mechanic alias does not equip")
 	inv.legacy_tab.pressed.emit()
-	check(inv.selection == "outfits" and inv.category == "legacy" and inv.grid.get_child_count() == 6,
-		"Initially show Nothing and the five mapped outfits")
+	check(inv.selection == "outfits" and inv.category == "legacy" and inv.grid.get_child_count() == 14,
+		"Show Nothing and all thirteen Legacy female presets")
 	inv.tile_state["outfit/Laboratory"].button.pressed.emit()
 	var profile: Dictionary = female.stage.body.get_profile()
 	check(e.equipped.size() == 8 and profile.head_under == 2 and profile.top_over == 6
@@ -60,10 +61,19 @@ func _run() -> void:
 		inv.confirm.hide()
 	var coveralls: String = e.owner_of("top")
 	profile = female.stage.body.get_profile()
-	check(coveralls == e.owner_of("bottom") and coveralls == e.owner_of("hands")
-		and profile.top_over == 2 and profile.bottom_over == 1 and profile.feet_over == 10
-		and profile.hands_under == 0 and female.stage.body.equipped_meshes.size() == 2,
-		"Mechanic boots and the single coverall mesh render with integrated gloves")
+	var tank: String = e.owner_of("underwear_top")
+	var gloves: String = e.owner_of("hands")
+	check(coveralls == e.owner_of("bottom") and coveralls != tank and coveralls != gloves
+		and not e.hidden_by().has(tank) and profile.feet_over == 10
+		and female.equipment_meshes.has(coveralls) and female.equipment_meshes.has(tank)
+		and female.equipment_meshes.has(gloves),
+		"Mechanic coveralls, exposed black tank, gloves and work boots are independently equipped")
+	e.remove("hands")
+	check(female.equipment_meshes.has(coveralls) and female.equipment_meshes.has(tank)
+		and not female.equipment_meshes.has(gloves), "Removing work gloves does not remove the outfit")
+	e.remove("top")
+	check(e.owner_of("bottom").is_empty() and female.equipment_meshes.has(tank),
+		"Removing the jumpsuit frees both slots without removing the tank")
 	inv.tile_state["outfit/Field fatigues"].button.pressed.emit()
 	if inv.confirm.visible:
 		inv.confirm.confirmed.emit()
@@ -79,10 +89,10 @@ func _run() -> void:
 		inv.confirm.hide()
 	var tunic: String = e.owner_of("top")
 	profile = female.stage.body.get_profile()
-	check(tunic == e.owner_of("bottom") and tunic == e.owner_of("waist")
-		and profile.top_over == 5 and profile.head_over == 1 and profile.feet_over == 11
-		and profile.feet_under == 1 and female.stage.body.equipped_meshes.size() == 3,
-		"Parade tunic takes Top/Bottom/Waist and keeps the independent cap and thigh-highs")
+	check(tunic == e.owner_of("bottom") and tunic != e.owner_of("waist")
+		and not e.owner_of("shoulders").is_empty() and profile.head_over == 1
+		and profile.feet_over == 11 and profile.feet_under == 1 and female.equipment_meshes.size() == 3,
+		"Parade tunic takes Top/Bottom; belt and epaulettes are separate")
 	e.remove("shoes")
 	check(female.stage.body.get_profile().feet_under == 1, "Parade thigh-highs remain after removing the boots")
 	e.equip_outfit(e.LAB_ITEMS)
@@ -116,8 +126,8 @@ func _run() -> void:
 	check(inv.category == "current" and inv.tile_state.has("current/field_technician/female/underwear_top"),
 		"Underwear Top opens the Current tab with the mapped tee")
 	inv.legacy_tab.pressed.emit()
-	check(inv.category == "legacy" and inv.grid.get_child_count() == 3,
-		"Underwear Top still lists both mapped Legacy items and remove")
+	check(inv.category == "legacy" and inv.tile_state.has("legacy/female/mechanic/tank") and inv.tile_state.has(""),
+		"Underwear Top lists the new Mechanic tank and remove")
 	inv.current_tab.pressed.emit()
 	check(not inv.empty.visible and inv.tile_state.has("current/field_technician/female/underwear_top")
 		and inv.tile_state.has("current/dress_uniform/female/underwear_top") and inv.tile_state.has(""),
@@ -219,7 +229,7 @@ func _run() -> void:
 	var male := (load("res://character/studio/male_creator.tscn") as PackedScene).instantiate()
 	root.add_child(male)
 	await process_frame
-	check(male.equipment.catalog.values().filter(func(item: Dictionary) -> bool: return item.category == "legacy").size() == 22 and male.equipment.archived_presets.size() == 6, "Male archive intact")
+	check(male.equipment.catalog.values().filter(func(item: Dictionary) -> bool: return item.category == "legacy").size() >= 22 and male.equipment.outfits_for("legacy").size() == 6, "Male archive intact")
 	check(male.equipment.equipped.size() == 1 and "Boxer briefs" in male.inventory.rows["underwear_bottom"].tooltip_text
 		and "Empty" in male.inventory.rows["underwear_top"].tooltip_text, "Male default underwear")
 	male.inventory_button.button_pressed = true

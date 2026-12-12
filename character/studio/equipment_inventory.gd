@@ -306,7 +306,12 @@ func _render_thumbnails() -> void:
 		if key.begins_with("outfit/"):
 			_thumbnail_loadout.equip_outfit(items)
 		else:
-			_thumbnail_loadout.equip_group(items, true)
+			var fittings: Array = items.duplicate()
+			for id: String in items:
+				var anchor: String = loadout.entry(id).get("requires_visible", "")
+				if anchor != "" and anchor not in fittings:
+					fittings.append(anchor)
+			_thumbnail_loadout.equip_group(fittings, true)
 		_thumbnail_stage.body.apply_profile(_thumbnail_loadout.legacy_profile())
 		host.sync_equipment_meshes(_thumbnail_stage.body, _thumbnail_loadout, _thumbnail_meshes)
 		var height := float(_thumbnail_stage.body.get_profile().height_cm) * 0.01

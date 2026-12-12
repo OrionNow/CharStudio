@@ -45,6 +45,7 @@ func _run() -> void:
 	var path := "user://release-v15-%d.json" % OS.get_process_id()
 	var old := body.get_profile()
 	old.slider_settings.bounds.bust = [-100,25]
+	old.slider_settings.erase("bust_range_version")
 	old.bust = -0.8
 	old.waist = -0.1
 	var file := FileAccess.open(path,FileAccess.WRITE)
@@ -54,9 +55,11 @@ func _run() -> void:
 	check(slider.min_value == -100 and slider.max_value == 100 and slider.value == -80, "Old default bounds migrate and the old value is preserved")
 	check(is_equal_approx(body.get_profile().waist,-0.1),"Unrelated saved controls are retained")
 	# The directly preceding default also expands, but bespoke limits do not.
-	for range_case: Array in [[[-50,50],[-100,100]],[[-35,62],[-35,62]]]:
+	for range_case: Array in [[[-50,50],[-100,100],false],[[-35,62],[-35,62],false],[[-50,50],[-50,50],true]]:
 		var fixture := body.get_profile()
 		fixture.slider_settings.bounds.bust = range_case[0]
+		if not range_case[2]:
+			fixture.slider_settings.erase("bust_range_version")
 		fixture.bust = 0.3
 		file = FileAccess.open(path,FileAccess.WRITE)
 		file.store_string(JSON.stringify(fixture))

@@ -26,13 +26,22 @@ On the female base, choose **Outfits → Legacy → Laboratory** or **Casual Hoo
 | Blue-striped bra | Underwear Top (hidden under the hoodie) |
 | Blue-striped panties | Underwear Bottom |
 
-### Additional Legacy outfits
+### Legacy catalogue
 
-| Outfit | Slot assignments |
+All original presets are selectable under **Legacy**: 13 on the female base and 6 on the male base. Named outfit presets equip pieces independently instead of reserving unrelated slots.
+
+| Outfit | Separate pieces of note |
 | --- | --- |
-| Mechanic | Coveralls with built-in gloves (Top + Bottom + Hands); work boots (Shoes) |
-| Field Fatigues | Field jacket (Top), cargo trousers (Bottom), fingerless gloves (Hands), combat boots (Shoes) |
-| Parade Officer | Peaked cap (Hat), belted tunic with skirt (Top + Bottom + Waist), compression shorts (Underwear Bottom), thigh-highs (Socks), parade boots (Shoes) |
+| Mechanic (female) | Coveralls (Top + Bottom), black tank (Underwear Top), work gloves (Hands), work boots (Shoes) |
+| Parade Officer (female) | Split tunic with attached skirt (Top + Bottom), belt (Waist), epaulettes (Shoulders), cap (Hat) |
+| Field Medic (female) | Coat over the compression layer, shorts, thigh-highs, gloves and boots |
+| Maid (female) | Dress, waist apron, headband, stockings and shoes |
+| Tactical / Patrol / Charcoal (female) | Independently removable available body armor, shoulder and arm protection, belts and leg equipment. Keep integrated seams and pockets on their garments. |
+| Service Uniform (male) | Tunic, compression top, belt, trousers and riding boots |
+| Field Fatigues (male) | Jacket, vest, belt, arm guards, trousers, knee pads, helmet, gloves and boots |
+| Navy Greatcoat (male) | Coat, underlying tunic, waist crossbelt, trousers, cold-weather boots and gloves |
+
+The mechanic's old duplicate Bottom archive ID isn't shown as a second item. Some equipment is sized for a particular piece: the maid apron needs its dress and the greatcoat crossbelt needs its coat. Removing the garment hides the selected accessory rather than removing it.
 
 ### Cloaked Operator (Current)
 
@@ -64,7 +73,7 @@ Common boots, gloves, and square-buckle belts reuse the existing inventory IDs w
 
 ### Coat coverage
 
-The lab coat covers Top and Bottom. The lab dress already has a compatible fit. Casual Hoodie and Casual Shorts automatically use fitted under-coat variants, keeping their original silhouettes when the coat comes off. A new item in a covered slot remains equipped but is hidden until it has an approved fit. The rule does not affect socks or shoes.
+The lab coat covers unfitted tops, bottoms, belts, and bulky chest and shoulder armor. The lab dress already has a compatible fit. Casual Hoodie and Casual Shorts automatically use fitted under-coat variants, keeping their original silhouettes when the coat comes off. A new item in a covered slot remains equipped but is hidden until it has an approved fit. The rule does not affect socks or shoes.
 
 For additional outer items, declare `covers_slots` and a visibility `priority`. Supply a fitted scene in the underlayer's `layered_scenes` for the specific outer item, or list the underlayer in the outer item's `keeps_visible` only if its existing mesh is already fitted. The variant replaces the legacy render channel while the outer item is on.
 
@@ -76,11 +85,11 @@ Outerwear resolves ahead of armor and accessories, then clothing, then base laye
 
 - **Occupied by** means one garment uses multiple slots. Both rows show the same equipped item's details. Replacing any occupied slot names the displaced garment and all its slots.
 - **Hidden by** means the item remains equipped and comes back when the blocking piece is removed. The lab dress hides the underlying sports bra and boyshorts while fitted.
-- Five Legacy outfits and the base underwear are mapped; Cloaked Operator, Comms Operator, and Field Technician are in the Current tab. Other legacy items and presets are retained in the archive.
+- **Needs** means an accessory is still selected but its fitted garment is missing or covered.
 
 ## Mapping the wardrobe
 
-`character/studio/equipment.gd` is the catalog and occupancy model. Add a Legacy mapping by archived ID (`legacy/body/old_channel/index`), or add a Current item with a stable ID, name, body and ordered `slots` array. The first slot is the primary row. For example, a dress can be `["top", "bottom"]`; that example is exercised by tests, not assigned to a production asset.
+`character/studio/equipment.gd` is the catalog and occupancy model. Edit `character/studio/legacy_equipment_catalog.gd` for a Legacy mapping by archived ID (`legacy/body/old_channel/index`), or add a Current item with a stable ID, name, body and ordered `slots` array. The first slot is the primary row. For example, a dress can be `["top", "bottom"]`; the Laboratory and Maid dresses use this in production.
 
 Use the existing legacy render channels only when the piece is compatible with them. For multiple pieces that need the same old render channel but should layer together (for example, a coat and chest armor), use independent fitted scenes in body-local space with the morph channels supplied by `attach_outfit()`. Use `hides` for explicit slot visibility exclusions, `hide_items` for specific item exclusions, and a higher `priority` for the item that should remain visible. By default, pieces in different slots do not displace one another.
 
@@ -90,4 +99,5 @@ Run the inventory regression check:
 
 ```sh
 godot --headless --path . --script res://character/tests/equipment_inventory_smoke.gd
+godot --headless --path . --script res://character/tests/wardrobe_catalogue_smoke.gd
 ```
