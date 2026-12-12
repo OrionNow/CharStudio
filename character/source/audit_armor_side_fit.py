@@ -103,6 +103,7 @@ def probe(case, angle, n=100):
             "slot":slot, "angle":angle, "armor_px":int(visible.sum()),
             "gap_px":int((holes&near).sum()),
             "overhang_px":int(overhang.sum()),
+            "body_overhang_px":int((visible & (distance_transform_edt(~np.isfinite(body))>.012*scale)).sum()),
             "cloth_ahead_px":int(((cloth[visible]-armor[visible]>.002)&(clearance<.062)).sum()),
             "skin_ahead_px":int(((body[visible]-armor[visible]>.002)&(clearance<.062)).sum()),
         }
@@ -156,6 +157,43 @@ def audit_row(row):
     return [head | metrics for angle in ANGLES for metrics in probe(row,angle)]
 
 
+def compare_baseline(baseline, candidate, tolerance):
+    """Catch regressions against an accepted audit at the same sweep settings."""
+    def read(path):
+        with path.open(newline="") as f:
+            rows = list(csv.DictReader(f))
+        keys = ("base", "case", "fit", "slot", "angle")
+        result = {tuple(row[k] for k in keys): row for row in rows}
+        if not rows or len(result) != len(rows):
+            raise ValueError(f"{path.name}: expected unique, nonempty audit rows")
+        return result
+
+    old, new = read(baseline), read(candidate)
+    if old.keys() != new.keys():
+        raise ValueError("Baseline cases differ; export both with the same sweep settings.")
+    totals = defaultdict(lambda: [0, 0])
+    new_holes = []
+    for k in old:
+        side = abs(int(k[-1])) == 90
+        # Compare armor to the skin, not to trousers that were deliberately tucked.
+        stand_off = "body_overhang_px" if "body_overhang_px" in old[k] else "overhang_px"
+        metrics = ("gap_px", stand_off, "cloth_ahead_px", "skin_ahead_px")
+        for metric in metrics:
+            bucket = ("side" if side else "other", k[-2], metric)
+            totals[bucket][0] += int(old[k][metric])
+            totals[bucket][1] += int(new[k][metric])
+        if side and int(new[k]["gap_px"]) - int(old[k]["gap_px"]) >= 4:
+            new_holes.append(k)
+    for bucket, (prior, current) in sorted(totals.items()):
+        if current > prior + max(10, math.ceil(prior * tolerance)):
+            print("Review regression:", *bucket, f"{prior} -> {current}")
+            new_holes.append(bucket)
+    for k in new_holes:
+        if len(k) == 5:
+            print("Review new side gap:", *k)
+    return not new_holes
+
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input",type=Path)
@@ -163,10 +201,18 @@ def main():
     parser.add_argument("--before",type=Path)
     parser.add_argument("--sheet",type=Path)
     parser.add_argument("--jobs",type=int,default=1)
+    parser.add_argument("--baseline-csv",type=Path,
+                        help="Compare against an accepted CSV with the same sweep cases")
+    parser.add_argument("--tolerance",type=float,default=.05,
+                        help="Relative increase allowed per slot/view group, above the 10 px noise floor")
     args=parser.parse_args()
+    if not 0 <= args.tolerance <= 1:
+        parser.error("--tolerance must be between 0 and 1")
     data=json.loads(args.input.read_text())
-    total=defaultdict(lambda:np.zeros(4,dtype=int))
-    cols=("gap_px","overhang_px","cloth_ahead_px","skin_ahead_px")
+    if not data:
+        parser.error("No posed geometry in the audit input; check the Godot export.")
+    cols=("gap_px","overhang_px","body_overhang_px","cloth_ahead_px","skin_ahead_px")
+    total=defaultdict(lambda:np.zeros(len(cols),dtype=int))
     workers=ProcessPoolExecutor(max_workers=args.jobs) if args.jobs>1 else nullcontext()
     with open(args.csv,"w",newline="") as f, workers as pool:
         writer=csv.DictWriter(f,fieldnames=["base","case","fit","slot","angle","armor_px",*cols])
@@ -181,6 +227,13 @@ def main():
         print(*key,":",*row)
     if args.before and args.sheet:
         sheet(json.loads(args.before.read_text()),data,args.sheet)
+    if args.baseline_csv:
+        try:
+            clean = compare_baseline(args.baseline_csv, args.csv, args.tolerance)
+        except ValueError as error:
+            parser.error(str(error))
+        if not clean:
+            raise SystemExit(1)
 
 
 if __name__=="__main__":

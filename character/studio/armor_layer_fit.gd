@@ -18,6 +18,9 @@ const CELL := .075
 # The gap is measured from the visible face, not an oversized proxy.
 # These limits are shared by present and future armors in each slot.
 const FABRIC_BELOW_FACE := .004
+# Shin straps can ride across several coarse trouser faces; a little more
+# tuck room prevents the same trouser edge breaking through both plates.
+const LEG_FABRIC_BELOW_FACE := .0065
 const FABRIC_ABOVE_SKIN := .0015
 const TUCK_REACH := {"chest_armor": .084, "shoulders": .057, "arms": .059, "legs": .082}
 const ARMOR_ORIGINAL := &"wardrobe_original_armor"
@@ -162,13 +165,31 @@ static func _append_node(c: CollisionSurface, parent: Node3D, body: Node3D) -> v
 				tris.resize(v.size())
 				for i in v.size():
 					tris[i] = i
-			var n: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-			if n.size()!=v.size():
-				n.resize(v.size())
-			var basis := (body.global_transform.affine_inverse()*node.global_transform).basis.inverse().transposed()
-			for i in n.size():
-				n[i] = (basis*n[i]).normalized()
+			var n: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL] if arrays[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+			if n.size() != v.size():
+				n = _fallback_normals(v,tris)
+			else:
+				var basis := (body.global_transform.affine_inverse()*node.global_transform).basis.inverse().transposed()
+				for i in n.size():
+					n[i] = (basis*n[i]).normalized()
 			c.append(v,tris,n)
+
+static func _fallback_normals(points: PackedVector3Array, faces: PackedInt32Array) -> PackedVector3Array:
+	# Runtime-created or future imported meshes may not carry normals.
+	# Godot uses clockwise winding; accumulate area-weighted face normals.
+	var result := PackedVector3Array()
+	result.resize(points.size())
+	for i in range(0,faces.size()-2,3):
+		var a := faces[i]
+		var b := faces[i+1]
+		var c := faces[i+2]
+		var n := (points[c]-points[a]).cross(points[b]-points[a])
+		result[a] += n
+		result[b] += n
+		result[c] += n
+	for i in result.size():
+		result[i] = result[i].normalized()
+	return result
 
 static func _find_items(body: PSXFemaleBody, eq, live: Dictionary) -> Dictionary:
 	var grouped := {}
@@ -259,12 +280,13 @@ static func _tuck(point: Vector3, shell: CollisionSurface, zone: String, rails: 
 	var dir := _ray(point,zone,rails)
 	var max_depth: float = TUCK_REACH[zone]
 	var surface := shell.boundary(point,dir,.036,max_depth,zone)
-	if not is_finite(surface) or surface>=FABRIC_BELOW_FACE:
+	var margin := LEG_FABRIC_BELOW_FACE if zone == "legs" else FABRIC_BELOW_FACE
+	if not is_finite(surface) or surface>=margin:
 		return Vector3.ZERO
 	# At an actual occluded point, the rigid shell is the controlling boundary.
 	# Avoid a full-shell contraction; only inward points with armor in front
 	# of their target ray move.
-	var need := clampf(FABRIC_BELOW_FACE-surface,0.,max_depth)
+	var need := clampf(margin-surface,0.,max_depth)
 	return -dir*need
 
 static func _largest_tuck(p: Vector3, slots: Array, shells: Dictionary, rails: Dictionary) -> Vector3:
@@ -342,6 +364,41 @@ static func _within_skin(point: Vector3, delta: Vector3, skin: CollisionSurface,
 			limit = maxf(limit, -depth+(.008 if slot=="legs" else .005))
 	return -outward*minf(delta.length(),limit)
 
+# A coarse sleeve or trouser triangle can hit the body between otherwise
+# safe endpoints. Reserve clearance across these faces, not just vertices.
+# Hidden plate interiors may still overlap the skin by the small tuck margin.
+static func _fabric_face_guard(p: PackedVector3Array, rest: PackedVector3Array,
+		tris: PackedInt32Array, delta: PackedVector3Array, direct: PackedVector3Array,
+		skin: CollisionSurface, shells: Dictionary, slots: Array) -> void:
+	var safety := {}
+	for f in range(0,tris.size(),3):
+		var a := tris[f]
+		var b := tris[f+1]
+		var c := tris[f+2]
+		if maxf(delta[a].length_squared(),maxf(delta[b].length_squared(),delta[c].length_squared())) < .000009:
+			continue
+		var scale := 1.
+		for j in 4:
+			var w: Vector3 = FACE_PROBES[j]
+			var step := delta[a]*w.x+delta[b]*w.y+delta[c]*w.z
+			var length := step.length()
+			if length < .0025:
+				continue
+			var center := p[a]*w.x+p[b]*w.y+p[c]*w.z
+			var safe := _within_skin(center,step,skin,shells,slots)
+			scale = minf(scale, minf(1.,(safe.length()+.001)/length))
+		if scale < 1.:
+			for i: int in [a,b,c]:
+				# The guard is for unarmored edges reached by interpolation,
+				# not for vertices directly in the path of a plate.
+				var edge := 1.-smoothstep(.001,.008,direct[i].length())
+				if edge > .001:
+					var k := Vector3i((rest[i]*40000.).round())
+					safety[k] = minf(safety.get(k,1.),lerpf(1.,scale,edge))
+	for i in delta.size():
+		delta[i] *= safety.get(Vector3i((rest[i]*40000.).round()),1.)
+
+
 static func _restore(node: MeshInstance3D) -> void:
 	var source := node.get_meta(ORIGINAL,null) as ArrayMesh if node.has_meta(ORIGINAL) else null
 	if source == null or node.mesh == source:
@@ -371,12 +428,22 @@ static func _fit(node: MeshInstance3D, body: PSXFemaleBody, shells: Dictionary,
 		var p := _pose_points(node,body,true,surface)
 		var original: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var new_targets := source.surface_get_blend_shape_arrays(surface)
+		var primitive := source.surface_get_primitive_type(surface)
+		if primitive != Mesh.PRIMITIVE_TRIANGLES:
+			fitted.add_surface_from_arrays(primitive,arrays,new_targets)
+			fitted.surface_set_material(fitted.get_surface_count()-1,source.surface_get_material(surface))
+			continue
 		var tris: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+		if tris.is_empty():
+			tris.resize(p.size())
+			for i in p.size():
+				tris[i] = i
 		var delta := PackedVector3Array()
 		for pos in p:
 			delta.append(_outer_seam(pos,slots,shells,rails) if outer else _largest_tuck(pos,slots,shells,rails))
 		# Coarse fabric triangles can cross a plate between their endpoints.
 		# Probe the triangle interior but taper corrections at unarmored edges.
+		var direct := delta.duplicate()
 		var seeded := delta.duplicate()
 		for f in range(0,tris.size(),3):
 			var a := tris[f]
@@ -423,10 +490,14 @@ static func _fit(node: MeshInstance3D, body: PSXFemaleBody, shells: Dictionary,
 			var other: Vector3 = welded.get(key,Vector3.ZERO)
 			if delta[i].length_squared() >= other.length_squared():
 				welded[key] = delta[i]
+		for i in p.size():
+			delta[i] = welded.get(Vector3i((original[i]*40000.).round()),Vector3.ZERO)
+		if not outer and slots == ["legs"]:
+			_fabric_face_guard(p,original,tris,delta,direct,skin,shells,slots)
 		var offsets := PackedVector3Array()
 		var verts := original.duplicate()
 		for i in p.size():
-			var move: Vector3 = body_to_mesh*welded.get(Vector3i((original[i]*40000.).round()),Vector3.ZERO)
+			var move: Vector3 = body_to_mesh*delta[i]
 			offsets.append(move)
 			verts[i] += move
 			changed = changed or move.length_squared() > .00000025

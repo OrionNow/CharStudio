@@ -38,6 +38,9 @@ func _synthetic_seating() -> void:
 	var tris := PackedInt32Array([0,1,2])
 	var skin = _synthetic_skin(.08)
 	var AIR := .014
+	var n := Fitter._fallback_normals(plate,PackedInt32Array([0,2,1]))
+	check(n[0].is_equal_approx(Vector3.BACK) and n[2].is_equal_approx(Vector3.BACK),
+		"A clockwise future plate with no authored normals can take part in clearance checks")
 	var out := Fitter._seat_surface(plate,plate,tris,skin,"chest_armor",{},AIR)
 	for i in out.size():
 		check(out[i].z<-.011 and out[i].length()<=.0401,"A new loose chest plate automatically seats against the base")

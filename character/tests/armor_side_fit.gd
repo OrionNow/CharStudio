@@ -1,5 +1,5 @@
 extends SceneTree
-## Export rendered creator meshes for the four-view armor fit audit.
+## Export posed creator meshes for the five-view armor fit audit.
 ## Run with -- OUTPUT.json [quick|catalogue] after importing the project.
 const Fit = preload("res://character/studio/armor_layer_fit.gd")
 const Equipment = preload("res://character/studio/equipment.gd")
@@ -16,7 +16,14 @@ func _run() -> void:
 		quit(2)
 		return
 	for sex: String in ["female", "male"]:
+		var before := capture.size()
 		await _base(sex, args.has("quick"), args.has("catalogue"))
+		if capture.size() == before:
+			push_error(sex + ": no armor fit samples were captured")
+			errors += 1
+	if errors:
+		quit(1)
+		return
 	var file := FileAccess.open(args[0], FileAccess.WRITE)
 	if file == null:
 		quit(2)
@@ -110,6 +117,15 @@ func _base(sex: String, quick: bool, catalogue: bool) -> void:
 				func(m: MeshInstance3D) -> bool: return String(m.name).to_lower().ends_with("body"))
 			if not skin.is_empty():
 				meshes["skin"] = _parts(skin[0],body)
+			if meshes.get("skin", []).is_empty():
+				errors += 1
+				push_error("%s / %s / %s: missing body geometry" % [sex,label,fit])
+			var hidden := eq.hidden_by()
+			for slot: String in Fit.ARMOR:
+				var id := eq.owner_of(slot)
+				if not id.is_empty() and not hidden.has(id) and meshes.get(slot, []).is_empty():
+					errors += 1
+					push_error("%s / %s / %s: %s has no visible geometry" % [sex,label,fit,slot])
 			capture.append({"base": sex, "case": label, "fit": fit, "items": cases[label], "meshes": meshes})
 	editor.queue_free()
 	await process_frame
