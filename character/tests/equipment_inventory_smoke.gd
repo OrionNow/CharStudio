@@ -16,6 +16,7 @@ func _run() -> void:
 	await process_frame
 	var e = female.equipment
 	var inv = female.inventory
+	check(inv.find_children("*", "ConfirmationDialog", true, false).is_empty(), "Inventory does not create a replacement dialog")
 	check(inv.rows.size() == 21 and inv.grid.columns == 2, "Twenty slots plus Outfits in a two-column tile browser")
 	check(not inv.panel.visible and female.sidebar.visible, "Body editor opens normally")
 	female.inventory_button.button_pressed = true
@@ -57,9 +58,6 @@ func _run() -> void:
 		and female.stage.body.get_profile().feet_under == 2, "Laboratory loadout round-trips with its layers")
 	DirAccess.remove_absolute(save_lab)
 	inv.tile_state["outfit/Mechanic"].button.pressed.emit()
-	if inv.confirm.visible:
-		inv.confirm.confirmed.emit()
-		inv.confirm.hide()
 	var coveralls: String = e.owner_of("top")
 	profile = female.stage.body.get_profile()
 	var tank: String = e.owner_of("underwear_top")
@@ -76,18 +74,12 @@ func _run() -> void:
 	check(e.owner_of("bottom").is_empty() and female.equipment_meshes.has(tank),
 		"Removing the jumpsuit frees both slots without removing the tank")
 	inv.tile_state["outfit/Field fatigues"].button.pressed.emit()
-	if inv.confirm.visible:
-		inv.confirm.confirmed.emit()
-		inv.confirm.hide()
 	profile = female.stage.body.get_profile()
 	check(e.owner_of("top") != e.owner_of("bottom") and profile.feet_over == 12 and profile.hands_under == 1
 		and not e.owner_of("chest_armor").is_empty() and not e.owner_of("waist").is_empty()
 		and not e.owner_of("legs").is_empty() and female.equipment_meshes.size() == 5,
 		"Field Fatigues have separate clothing, field kit, gloves and boots")
 	inv.tile_state["outfit/Parade officer"].button.pressed.emit()
-	if inv.confirm.visible:
-		inv.confirm.confirmed.emit()
-		inv.confirm.hide()
 	var tunic: String = e.owner_of("top")
 	profile = female.stage.body.get_profile()
 	check(tunic == e.owner_of("bottom") and tunic != e.owner_of("waist")
@@ -100,28 +92,18 @@ func _run() -> void:
 
 	var retained_height: float = female.stage.body.get_profile().height_cm
 	inv.tile_state["outfit/Casual hoodie"].button.pressed.emit()
-	await process_frame
-	check(inv.confirm.visible and "Open lab coat" in inv.confirm.dialog_text,
-		"Full outfit switch names lab pieces that will be removed")
-	inv.confirm.confirmed.emit()
-	inv.confirm.hide()
 	profile = female.stage.body.get_profile()
 	check(e.equipped.size() == 6 and profile.top_over == 7 and profile.bottom_over == 4
 		and profile.feet_under == 3 and profile.feet_over == 4 and profile.bottom_under == 0
 		and profile.head_under == 0 and profile.hands_under == 0 and e.owner_of("coat").is_empty(),
-		"Casual Hoodie equips its six pieces and clears unrelated lab clothing")
+		"Casual Hoodie immediately equips its six pieces and clears unrelated lab clothing")
 	check("Hidden by: Casual hoodie" in inv.rows["underwear_top"].tooltip_text,
 		"Striped bra is retained but hidden under the hoodie")
 	inv.tile_state["outfit/Nothing"].button.pressed.emit()
-	await process_frame
-	check(inv.confirm.visible and "Casual hoodie" in inv.confirm.dialog_text,
-		"Nothing confirms clearing the current outfit")
-	inv.confirm.confirmed.emit()
-	inv.confirm.hide()
 	profile = female.stage.body.get_profile()
 	check(e.equipped == e.defaults and profile.top_under == 1 and profile.bottom_under == 1
 		and profile.top_over == 0 and profile.feet_over == 0 and profile.height_cm == retained_height,
-		"Nothing restores only base underwear without changing height")
+		"Nothing immediately restores base underwear without changing height")
 	inv.open_slot("underwear_top")
 	await process_frame
 	check(inv.category == "current" and inv.tile_state.has("current/field_technician/female/underwear_top"),
@@ -195,14 +177,15 @@ func _run() -> void:
 	inv.open_slot("bottom")
 	await process_frame
 	check(inv.info.text.contains("Top + Bottom"), "Secondary slot opens the same dress details")
-	inv._pick(["trousers"])
-	await process_frame
-	check(inv.confirm.visible and "Sample dress (Top, Bottom)" in inv.confirm.dialog_text
-		and e.owner_of("top") == "dress", "Show both affected slots before replacing")
-	inv.confirm.confirmed.emit()
-	inv.confirm.hide()
+	inv.tile_state["trousers"].button.pressed.emit()
 	check(e.owner_of("top").is_empty() and e.owner_of("bottom") == "trousers",
-		"Replacing Bottom releases the dress from both slots")
+		"Bottom tile immediately releases the dress from both slots")
+	var unchanged: Array = e.equipped.duplicate()
+	inv._pick(["unknown_item"])
+	inv._pick(["dress", "trousers"])
+	inv._pick(["unknown_item"], true)
+	inv._pick(["dress", "trousers"], true)
+	check(e.equipped == unchanged, "Invalid item groups and presets do not clear any slots")
 	check(e.equip("glasses") and e.equip("helmet"), "Helmet and glasses can both stay equipped")
 	check("Hidden by: Sample helmet" in inv.rows["eyewear"].tooltip_text
 		and e.owner_of("eyewear") == "glasses"

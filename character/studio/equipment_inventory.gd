@@ -18,9 +18,6 @@ var category := "legacy"
 var _opened := false
 var current_tab: Button
 var legacy_tab: Button
-var confirm: ConfirmationDialog
-var pending: Array = []
-var pending_outfit := false
 var tile_state := {}
 var _thumbnail_stage: Stage
 var _thumbnail_loadout := Equipment.new()
@@ -85,11 +82,6 @@ func build(parent: Control) -> void:
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	grid_scroll.add_child(grid)
-	confirm = ConfirmationDialog.new()
-	confirm.title = "Replace equipment?"
-	confirm.ok_button_text = "Replace"
-	confirm.confirmed.connect(_replace)
-	add_child(confirm)
 	panel.hide()
 
 func _scroll(parent: Control) -> ScrollContainer:
@@ -243,33 +235,12 @@ func _tile(item_name: String, key: String, items: Array, status: String, active:
 		_thumbnail(key, items)
 
 func _pick(items: Array, outfit := false) -> void:
-	var conflicts := loadout.group_conflicts(items)
 	if outfit:
-		var target := loadout.outfit_loadout(items)
-		conflicts = loadout.equipped.filter(func(id: String) -> bool: return id not in target)
-	if conflicts.is_empty():
-		if outfit:
-			loadout.equip_outfit(items)
-		else:
-			loadout.equip_group(items)
-		return
-	var displaced := PackedStringArray()
-	for other: String in conflicts:
-		var slots := PackedStringArray()
-		for slot: String in loadout.entry(other).slots:
-			slots.append(Equipment.LABELS[slot])
-		displaced.append("%s (%s)" % [loadout.entry(other).name, ", ".join(slots)])
-	pending = items.duplicate()
-	pending_outfit = outfit
-	confirm.dialog_text = "Remove %s to equip this selection?" % "; ".join(displaced)
-	confirm.popup_centered()
-
-func _replace() -> void:
-	if pending_outfit:
-		loadout.equip_outfit(pending)
+		loadout.equip_outfit(items)
 	else:
-		loadout.equip_group(pending, true)
-	pending.clear()
+		# Clicks replace conflicting pieces atomically; Equipment still
+		# validates the entire group before clearing any occupied slots.
+		loadout.equip_group(items, true)
 
 func _thumbnail(key: String, items: Array) -> void:
 	if _thumbnail_cache.has(key):

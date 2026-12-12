@@ -27,7 +27,7 @@ func _run() -> void:
 		else:
 			failures += 1
 	if failures == 0:
-		print("Adaptive chest, leg and arm armor, open outer coats, native morphs and stable saves passed.")
+		print("Original armor mesh, fabric compression/restoration, native morphs and stable saves passed.")
 	quit(1 if failures else 0)
 
 func _base(base: String) -> void:
@@ -70,6 +70,9 @@ func _base(base: String) -> void:
 			var sample := {}
 			for slot: String in grouped:
 				var part: MeshInstance3D = Fitter._meshes(grouped[slot]).front()
+				if Fitter.ARMOR.has(slot) or slot=="coat":
+					check(not part.has_meta(Fitter.ORIGINAL),label+" leaves authored armor and outer-coat resources untouched")
+					check(Fitter._pose_points(part,body,true,0)==Fitter._pose_points(part,body,false,0),label+" preserves armor and outer-coat silhouette")
 				if Fitter.TARGETS.has(slot):
 					var original := part.get_meta(Fitter.ORIGINAL,part.mesh) as ArrayMesh
 					check(original.get_blend_shape_count()==part.mesh.get_blend_shape_count(), label + " retains native morphs")
@@ -88,9 +91,12 @@ func _base(base: String) -> void:
 	eq.restore([])
 	check(eq.equip_group([red+"chest_armor",tech]),"Attach chest over a jacket")
 	var armor: MeshInstance3D = Fitter._meshes(main.equipment_meshes[red+"chest_armor"]).front()
-	check(armor.has_meta(Fitter.ORIGINAL) and armor.mesh!=armor.get_meta(Fitter.ORIGINAL),"Chest fit visibly reshapes")
-	eq.remove("top")
-	check(armor.mesh==armor.get_meta(Fitter.ORIGINAL),"Removing jacket restores original armor in place")
+	var fitted_top: MeshInstance3D = Fitter._meshes(main.equipment_meshes[tech]).front()
+	var original_top: ArrayMesh = fitted_top.get_meta(Fitter.ORIGINAL,null)
+	check(not armor.has_meta(Fitter.ORIGINAL),"Armor keeps its original mesh")
+	check(original_top != null and fitted_top.mesh!=original_top,"Underlying jacket tucks rather than expanding armor")
+	eq.remove("chest_armor")
+	check(fitted_top.mesh==original_top,"Removing armor restores the jacket in place")
 	if not export_path.is_empty():
 		evidence.append({"base":base,"cases":notes})
 	main.queue_free()

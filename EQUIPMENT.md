@@ -73,15 +73,14 @@ All five are available on both bases. Each has one shared design and material se
 
 Common boots, gloves, and square-buckle belts reuse the existing inventory IDs where they match. The flight collar is independent of the helmet slot, and the officer hats keep hair visible. Outfit references are delivered separately from the project.
 
-### Adaptive layers
+### Armor and fabric
 
-Chest, shoulder, arm and leg armor adapt around the visible clothing below them. Open coats fit last around the assembled stack, without unequipping or hiding that stack. Fit changes are local to the character; the source meshes, item IDs, UVs, materials and body-slider channels stay intact. Removing the inner garment restores the authored armor when nothing else is underneath.
-
-The lab dress, hoodie and shorts still have their own authored coat-specific shapes. Other open-coat combinations use the shared fitting pass. An opaque Top or Bottom can still hide its matching underwear, and a closed helmet can still cover hair or accessories; those intentional visibility rules are separate from fitting.
+Armor keeps its authored shape. The fabric under chest, shoulder, arm and leg pieces tucks locally beneath their contours, and returns to its original shape when armor is removed. Open coats keep their original cut instead of swelling over armor. Existing authored lab coat, dress, hoodie and shorts variants are unchanged. Mixed rigs can still need asset-specific tailoring where their volumes do not leave physical room.
 
 ### Slot behavior
 
-- **Occupied by** means one garment uses multiple slots. Both rows show the same equipped item's details. Replacing any occupied slot names the displaced garment and all its slots.
+- **Occupied by** means one garment uses multiple slots. Both rows identify the same equipped item. Equipping a replacement frees that item’s other occupied slots immediately.
+- Selecting an item, preset, or **Nothing** applies it immediately, without a replacement pop-up.
 - **Hidden by** means the item remains equipped and comes back when the blocking piece is removed. The lab dress hides the underlying sports bra and boyshorts while fitted.
 - **Needs** means an accessory is still selected but its fitted garment is missing or covered.
 

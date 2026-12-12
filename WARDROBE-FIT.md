@@ -8,12 +8,12 @@ The most persistent visible poke-through tracked back to **garments and gear fit
 - **Legs over Bottom:** Red-Lens shin gear over Comms and Cloaked Operator trousers on both bases and male Legacy Field Fatigues trousers. The knees and calves protrude through the fronts of the guards.
 - **Not automatic failures:** cuff and boot overlap, socks inside shoes, intended belt contact, and similar nested or painted layers. The audit lists potential contacts and needs depth/visible review before publishing an incompatibility.
 
-Armor is no longer hidden for these pairs. The creator fits visible meshes from inner to outer: underlayers and clothing, then chest/shoulder/arm/leg armor, then an open coat. A coat-mounted crossbelt fits after its coat. The original art, UVs, item IDs and blend shapes are retained. Removing the underlying garment restores the original armor shape. The lab coat keeps the dress, jacket, and armor visible, and meshes with an existing special-purpose cut can still supply that cut before fitting starts.
+Armor is neither hidden nor inflated. The runtime fits underlying garment meshes inward at the authored plate footprint; armor vertices and body morphs stay fixed. Open coats and their fitted accessories keep their authored cut. Removing the armor restores the original fabric, and meshes with an existing special-purpose cut can still supply that cut before fitting starts.
 
 ## Adding new clothing
 
 1. Give each separate garment one stable ID and its real slot. A continuous dress/coverall reserves Top and Bottom; a removable harness, belt, glove, or knee pad does not piggyback on those slots.
-2. Fit rigid parts over an actual garment envelope, not an offset from bare skin. Check chest depth/sleeve bulk, waist bands, calf/knee area, and ankle clearance. Match the underlying garment's named pose and morph channels.
+2. Use a stable armor silhouette as the fit target. Check garment depth, sleeve bulk, waist bands, calf/knee area, and ankle clearance beneath it. Match the body’s named pose and morph channels.
 3. Keep fitted pieces in their actual slots so the stack can infer their inner neighbors. Use a `layered_scenes` asset when a specifically tailored cut (for example, a compressed hoodie hem) looks better than shared clearance. Never hide a normal armor layer to handle cloth fit.
 4. Test the pair from front, ¾, side and back before deciding. Use the actual Godot creator, include both body bases where supported, and exercise short/tall, A-pose/standing, and female bust −100/0/+100 where relevant. Check hat, shoulder, glove, and boot boundaries. Repeat with the neighboring layers active.
 5. Prove equip order independence, item removal/restoration, and the complete authored preset with a regression test.
@@ -37,4 +37,4 @@ godot --headless --path . -s res://character/tests/adaptive_armor_fit_smoke.gd -
 blender -b -t 2 --python-exit-code 1 --python character/source/audit_adaptive_layer_fit.py -- /tmp/adaptive-fit.json
 ```
 
-The runtime solve works in body-local coordinates on mesh layers and reruns when equipment, pose, or body sliders change. Paint-only garments do not have an extra shell. Correction is bounded to avoid dramatically changing the design; asset-specific tailoring is still needed for some extreme or complex overlaps. This is a creator fit pass, not a full animation-time cloth or collision simulation.
+The runtime solve works in body-local coordinates and reruns when equipment, pose, or body sliders change. The fixture checks exact armor vertex parity, garment shape restoration, and visible forward fabric measured in four depth views. Paint-only garments do not have an extra shell. Correction is bounded to avoid dramatically changing the design; asset-specific tailoring is still needed for some extreme or complex overlaps. This is a creator fit pass, not a full animation-time cloth or collision simulation.

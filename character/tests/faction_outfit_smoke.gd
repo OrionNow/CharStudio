@@ -74,9 +74,6 @@ func _verify_inventory(base: String) -> void:
 		if not inv.tile_state.has("outfit/" + title):
 			continue
 		inv.tile_state["outfit/" + title].button.pressed.emit()
-		if inv.confirm.visible:
-			inv.confirm.confirmed.emit()
-			inv.confirm.hide()
 		await process_frame
 		var prefix := "current/%s/%s/" % [key, base]
 		check(not editor.equipment_meshes.is_empty(), base + " " + title + ": actual fitted scenes attach")

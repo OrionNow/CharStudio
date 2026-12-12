@@ -50,9 +50,6 @@ func _fit(base: String) -> void:
 		await process_frame
 		return
 	inv.tile_state["outfit/" + TITLE].button.pressed.emit()
-	if inv.confirm.visible:
-		inv.confirm.confirmed.emit()
-		inv.confirm.hide()
 	await process_frame
 	var prefix := "current/field_technician/" + base + "/"
 	check(editor.equipment_meshes.size() == 8 and eq.owner_of("chest_armor") == "",
