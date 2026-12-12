@@ -16,7 +16,17 @@ const LABELS := {
 const LAB_ITEMS := ["legacy/female/head_under/2", "legacy/female/top_over/6",
 	"legacy/female/bottom_over/3", "legacy/female/feet_under/2",
 	"legacy/female/feet_over/3", "legacy/female/hands_under/1"]
+const CASUAL_ITEMS := ["legacy/female/top_over/7", "legacy/female/bottom_over/4",
+	"legacy/female/feet_under/3", "legacy/female/feet_over/4",
+	"legacy/female/top_under/4", "legacy/female/bottom_under/3"]
 const LEGACY_MAPPINGS := {
+	"legacy/female/top_over/7": {"slots": ["top"],
+		"hide_items": ["legacy/female/top_under/4"], "priority": 10},
+	"legacy/female/bottom_over/4": {"slots": ["bottom"]},
+	"legacy/female/feet_under/3": {"slots": ["socks"]},
+	"legacy/female/feet_over/4": {"slots": ["shoes"]},
+	"legacy/female/top_under/4": {"slots": ["underwear_top"]},
+	"legacy/female/bottom_under/3": {"slots": ["underwear_bottom"]},
 	"legacy/female/head_under/2": {"slots": ["eyewear"]},
 	"legacy/female/top_over/6": {"slots": ["coat"]},
 	"legacy/female/bottom_over/3": {"slots": ["top", "bottom"],
@@ -60,6 +70,8 @@ func setup(model: String, legacy_slots: Dictionary, legacy_presets: Dictionary =
 			catalog[id] = entry
 	if model == "female" and archived_presets.has("Laboratory"):
 		archived_presets["Laboratory"].merge({"mapped": true, "items": LAB_ITEMS}, true)
+	if model == "female" and archived_presets.has("Casual hoodie"):
+		archived_presets["Casual hoodie"].merge({"mapped": true, "items": CASUAL_ITEMS}, true)
 	for id: String in CURRENT_ITEMS:
 		if CURRENT_ITEMS[id].get("body", "") == model:
 			catalog[id] = CURRENT_ITEMS[id].merged({"category": "current"}, true)
@@ -108,15 +120,42 @@ func group_conflicts(items: Array) -> Array[String]:
 				result.append(other)
 	return result
 
-func equip_group(items: Array, allow_replace := false) -> bool:
+func _group_slots(items: Array) -> Variant:
 	var claimed := {}
-	for id: String in items:
-		if not _mapped(id):
-			return false
+	for id: Variant in items:
+		if not id is String or not _mapped(id):
+			return null
 		for slot: String in _slots(id):
 			if claimed.has(slot):
-				return false
+				return null
 			claimed[slot] = true
+	return claimed
+
+## A full outfit starts from default underwear. Non-conflicting default layers
+## remain; unrelated pieces from the previous outfit never carry over.
+func outfit_loadout(items: Array) -> Array[String]:
+	var claimed: Variant = _group_slots(items)
+	var result: Array[String] = []
+	if claimed == null:
+		return result
+	for id: String in defaults:
+		if not _slots(id).any(func(slot: String) -> bool: return claimed.has(slot)):
+			result.append(id)
+	result.append_array(items)
+	return result
+
+func equip_outfit(items: Array) -> bool:
+	if _group_slots(items) == null:
+		return false
+	var desired := outfit_loadout(items)
+	if desired != equipped:
+		equipped = desired
+		changed.emit()
+	return true
+
+func equip_group(items: Array, allow_replace := false) -> bool:
+	if _group_slots(items) == null:
+		return false
 	var replaced := group_conflicts(items)
 	if not replaced.is_empty() and not allow_replace:
 		return false

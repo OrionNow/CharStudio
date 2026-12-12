@@ -19,6 +19,7 @@ var current_tab: Button
 var legacy_tab: Button
 var confirm: ConfirmationDialog
 var pending: Array = []
+var pending_outfit := false
 var tile_state := {}
 var _thumbnail_stage: Stage
 var _thumbnail_loadout := Equipment.new()
@@ -160,16 +161,20 @@ func _rebuild_grid() -> void:
 	empty.text = "No %s items mapped here yet." % category
 	empty.hide()
 	if selection == OUTFITS:
-		info.text = "Equip a complete look, then change individual pieces."
+		info.text = "Outfits replace your full look. Slot categories change individual pieces."
+		_tile("Nothing", "outfit/Nothing", [], "Base underwear only", _outfit_active([]), true)
+		var count := 0
 		for name_: String in loadout.archived_presets:
 			var data: Dictionary = loadout.archived_presets[name_]
 			if not data.get("mapped", false) or data.category != category:
 				continue
 			var preset: Array = data.items
-			var active := preset.all(func(id: String) -> bool: return id in loadout.equipped)
-			_tile(name_, "outfit/" + name_, preset, "Equipped" if active else "%d pieces" % preset.size(), active)
+			var active := _outfit_active(preset)
+			var label := "Casual Hoodie" if name_ == "Casual hoodie" else name_
+			_tile(label, "outfit/" + name_, preset, "Equipped" if active else "%d pieces" % preset.size(), active, true)
+			count += 1
 		empty.text = "No %s outfits mapped yet." % category
-		empty.visible = grid.get_child_count() == 0
+		empty.visible = count == 0
 		return
 	var owner := loadout.owner_of(selection)
 	info.text = loadout.slot_status(selection, loadout.hidden_by())
@@ -189,7 +194,11 @@ func _rebuild_grid() -> void:
 	if owner != "":
 		_tile("Unequip", "", [], str(loadout.entry(owner).name), false)
 
-func _tile(item_name: String, key: String, items: Array, status: String, active: bool) -> void:
+func _outfit_active(items: Array) -> bool:
+	var target := loadout.outfit_loadout(items)
+	return target.size() == loadout.equipped.size() and target.all(func(id: String) -> bool: return id in loadout.equipped)
+
+func _tile(item_name: String, key: String, items: Array, status: String, active: bool, outfit := false) -> void:
 	var card: Button = host._button("")
 	card.custom_minimum_size = Vector2(112, 151)
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -225,17 +234,23 @@ func _tile(item_name: String, key: String, items: Array, status: String, active:
 	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	foot.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	content.add_child(foot)
-	tile_state[key] = {"image": image, "placeholder": placeholder}
+	tile_state[key] = {"image": image, "placeholder": placeholder, "button": card}
 	if key.is_empty():
 		card.pressed.connect(func() -> void: loadout.remove(selection))
 	else:
-		card.pressed.connect(_pick.bind(items))
+		card.pressed.connect(_pick.bind(items, outfit))
 		_thumbnail(key, items)
 
-func _pick(items: Array) -> void:
+func _pick(items: Array, outfit := false) -> void:
 	var conflicts := loadout.group_conflicts(items)
+	if outfit:
+		var target := loadout.outfit_loadout(items)
+		conflicts = loadout.equipped.filter(func(id: String) -> bool: return id not in target)
 	if conflicts.is_empty():
-		loadout.equip_group(items)
+		if outfit:
+			loadout.equip_outfit(items)
+		else:
+			loadout.equip_group(items)
 		return
 	var displaced := PackedStringArray()
 	for other: String in conflicts:
@@ -244,11 +259,15 @@ func _pick(items: Array) -> void:
 			slots.append(Equipment.LABELS[slot])
 		displaced.append("%s (%s)" % [loadout.entry(other).name, ", ".join(slots)])
 	pending = items.duplicate()
+	pending_outfit = outfit
 	confirm.dialog_text = "Remove %s to equip this selection?" % "; ".join(displaced)
 	confirm.popup_centered()
 
 func _replace() -> void:
-	loadout.equip_group(pending, true)
+	if pending_outfit:
+		loadout.equip_outfit(pending)
+	else:
+		loadout.equip_group(pending, true)
 	pending.clear()
 
 func _thumbnail(key: String, items: Array) -> void:
@@ -282,7 +301,10 @@ func _render_thumbnails() -> void:
 			continue
 		_thumbnail_loadout.catalog = loadout.catalog
 		_thumbnail_loadout.restore(loadout.defaults)
-		_thumbnail_loadout.equip_group(items, true)
+		if key.begins_with("outfit/"):
+			_thumbnail_loadout.equip_outfit(items)
+		else:
+			_thumbnail_loadout.equip_group(items, true)
 		_thumbnail_stage.body.apply_profile(_thumbnail_loadout.legacy_profile())
 		host.sync_equipment_meshes(_thumbnail_stage.body, _thumbnail_loadout, _thumbnail_meshes)
 		var height := float(_thumbnail_stage.body.get_profile().height_cm) * 0.01

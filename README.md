@@ -47,4 +47,4 @@ Wardrobe counts are per slot and exclude “None” and disabled entries. A piec
 
 ## Equipment prototype branch
 
-See [Equipment inventory](EQUIPMENT.md) for the paper-doll inventory and mapping workflow. The counts above describe the retained legacy catalog; only base underwear and the six-piece Laboratory outfit are mapped and selectable on this branch.
+See [Equipment inventory](EQUIPMENT.md) for the paper-doll inventory and mapping workflow. The counts above describe the retained legacy catalog; only base underwear, Laboratory, and Casual Hoodie are mapped and selectable on this branch.

@@ -27,11 +27,11 @@ func _run() -> void:
 	check(e.catalog.size() == 54 and e.archived_presets.size() == 13, "Female archive includes all wardrobe and presets")
 	check(e.equipped.size() == 2 and "Sports bra" in inv.rows["underwear_top"].tooltip_text
 		and "Boyshorts" in inv.rows["underwear_bottom"].tooltip_text, "Female default underwear")
-	check(e.items_for("top", "legacy") == ["legacy/female/bottom_over/3"] and not e.equip("legacy/female/top_over/8"),
-		"Only the mapped Laboratory dress appears under Top")
-	check(inv.selection == "outfits" and inv.category == "legacy" and inv.grid.get_child_count() == 1,
-		"Initially show the Laboratory outfit tile on the female base")
-	(inv.grid.get_child(0) as Button).pressed.emit()
+	check(e.items_for("top", "legacy") == ["legacy/female/bottom_over/3", "legacy/female/top_over/7"] and not e.equip("legacy/female/top_over/8"),
+		"Only the mapped dress and hoodie appear under Top")
+	check(inv.selection == "outfits" and inv.category == "legacy" and inv.grid.get_child_count() == 3,
+		"Initially show Nothing and both mapped outfits")
+	inv.tile_state["outfit/Laboratory"].button.pressed.emit()
 	var profile: Dictionary = female.stage.body.get_profile()
 	check(e.equipped.size() == 8 and profile.head_under == 2 and profile.top_over == 6
 		and profile.bottom_over == 3 and profile.feet_under == 2 and profile.feet_over == 3
@@ -53,11 +53,34 @@ func _run() -> void:
 	check(female.files.open_shape(save_lab) == OK and female.stage.body.get_profile().bottom_over == 3
 		and female.stage.body.get_profile().feet_under == 2, "Laboratory loadout round-trips with its layers")
 	DirAccess.remove_absolute(save_lab)
-	e.restore(null)
+	var retained_height: float = female.stage.body.get_profile().height_cm
+	inv.tile_state["outfit/Casual hoodie"].button.pressed.emit()
+	await process_frame
+	check(inv.confirm.visible and "Open lab coat" in inv.confirm.dialog_text,
+		"Full outfit switch names lab pieces that will be removed")
+	inv.confirm.confirmed.emit()
+	inv.confirm.hide()
+	profile = female.stage.body.get_profile()
+	check(e.equipped.size() == 6 and profile.top_over == 7 and profile.bottom_over == 4
+		and profile.feet_under == 3 and profile.feet_over == 4 and profile.bottom_under == 3
+		and profile.head_under == 0 and profile.hands_under == 0 and e.owner_of("coat").is_empty(),
+		"Casual Hoodie equips its six pieces and clears unrelated lab clothing")
+	check("Hidden by: Casual hoodie" in inv.rows["underwear_top"].tooltip_text,
+		"Striped bra is retained but hidden under the hoodie")
+	inv.tile_state["outfit/Nothing"].button.pressed.emit()
+	await process_frame
+	check(inv.confirm.visible and "Casual hoodie" in inv.confirm.dialog_text,
+		"Nothing confirms clearing the current outfit")
+	inv.confirm.confirmed.emit()
+	inv.confirm.hide()
+	profile = female.stage.body.get_profile()
+	check(e.equipped == e.defaults and profile.top_under == 1 and profile.bottom_under == 1
+		and profile.top_over == 0 and profile.feet_over == 0 and profile.height_cm == retained_height,
+		"Nothing restores only base underwear without changing height")
 	inv.open_slot("underwear_top")
 	await process_frame
-	check(inv.category == "legacy" and inv.grid.get_child_count() == 2,
-		"Slot category shows only compatible Legacy item and remove action")
+	check(inv.category == "legacy" and inv.grid.get_child_count() == 3,
+		"Underwear Top lists both mapped Legacy items and remove")
 	inv.current_tab.pressed.emit()
 	check(inv.category == "current" and inv.empty.visible, "Current tab shows empty state")
 
@@ -110,6 +133,10 @@ func _run() -> void:
 	check(male.equipment.catalog.size() == 22 and male.equipment.archived_presets.size() == 6, "Male archive intact")
 	check(male.equipment.equipped.size() == 1 and "Boxer briefs" in male.inventory.rows["underwear_bottom"].tooltip_text
 		and "Empty" in male.inventory.rows["underwear_top"].tooltip_text, "Male default underwear")
+	male.inventory_button.button_pressed = true
+	check(male.inventory.tile_state.has("outfit/Nothing"), "Nothing is available for male base too")
+	male.inventory.tile_state["outfit/Nothing"].button.pressed.emit()
+	check(male.equipment.equipped == male.equipment.defaults, "Nothing keeps default boxer briefs")
 	male.queue_free()
 	await process_frame
 	if failures == 0:
