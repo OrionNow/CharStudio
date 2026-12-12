@@ -56,6 +56,62 @@ def nearest_skin(points, triangles):
     return q[np.arange(len(points)), distance.argmin(axis=1)]
 
 
+def rear_surface(points, triangles):
+    xy = points[:, None, :2]
+    a, b, c = triangles[None, :, :, :2].transpose(2, 0, 1, 3)
+    ab, ac = b-a, c-a
+    den = ab[...,0]*ac[...,1] - ab[...,1]*ac[...,0]
+    div = np.where(np.abs(den)>1e-10,den,np.inf)
+    rel = xy-a
+    u = (rel[...,0]*ac[...,1]-rel[...,1]*ac[...,0])/div
+    v = (ab[...,0]*rel[...,1]-ab[...,1]*rel[...,0])/div
+    good = (np.abs(den)>1e-10) & (u>=0) & (v>=0) & (u+v<=1)
+    z = triangles[None,:,:,2]
+    depth = z[...,0] + u*(z[...,1]-z[...,0]) + v*(z[...,2]-z[...,0])
+    return np.where(good,depth,np.inf).min(axis=1)
+
+
+def relaxed_hood(p, p0, hood, hoodie_doc, hoodie_prim, hoodie_load):
+    coat_doc, coat_prim, coat_load = read_mesh("lab")
+    coat_base = coat_load(coat_prim["attributes"]["POSITION"])
+    coat_faces = coat_load(coat_prim["indices"]).reshape(-1,3)
+    original = p0[hood]
+    fitted = p[hood].copy()
+    # Lower the center tip slightly to cover the collar split rather than
+    # using the hood's inner lip as the coat-facing surface.
+    middle = 1-ramp(.014,.078,np.abs(original[:,0]))
+    back = 1-ramp(-.050,.012,original[:,2])
+    fitted[:,1] -= .037*middle*back*(1-ramp(1.27,1.36,original[:,1]))
+    fitted[:,2] -= .006*back
+
+    def deformed(points, doc, prim, load, settings, mask=None):
+        result = points.copy()
+        names = doc["meshes"][0]["extras"]["targetNames"]
+        for name, weight in settings.items():
+            if name in names:
+                change = load(prim["targets"][names.index(name)]["POSITION"])
+                result += weight*(change if mask is None else change[mask])
+        return result
+
+    # Keep clearance on both A-pose and idle, including a taller/wider preview.
+    cases = ({}, {"IdleArms":.80,"IdleWide":.20},
+             {"IdleArms":.62,"IdleWide":.43,"HeightPlus":.12,"ShoulderWidthPlus":.5},
+             {"IdleArms":.83,"IdleWide":.10,"HeightMinus":.12,"ShoulderWidthMinus":.5})
+    correction = np.zeros(len(fitted))
+    for values in cases:
+        cloth = deformed(fitted,hoodie_doc,hoodie_prim,hoodie_load,values,hood)
+        coat = deformed(coat_base,coat_doc,coat_prim,coat_load,values)
+        surface = rear_surface(cloth,coat[coat_faces])
+        push = np.clip(cloth[:,2]-surface+.006,0,.054)*back
+        correction = np.maximum(correction,push)
+    # Ease the clearance around the surface so the folded rim has no sharp jumps.
+    d, near = cKDTree(fitted).query(fitted,k=7)
+    weights = np.exp(-(d/.028)**2)
+    smooth = np.sum(correction[near]*weights,axis=1)/weights.sum(1)
+    fitted[:,2] -= np.maximum(correction,smooth*.86)
+    p[hood] = fitted
+
+
 def append(doc, data, arr, component, label, target):
     # Add only the variant accessors; keep all original morph channels and UVs.
     data.extend(bytes(-len(data) % 4))
@@ -86,6 +142,8 @@ def build(source, target, has_hood):
     p[hood, 0] *= .86
     p[hood, 1] += .010 + .048 * (1-ramp(1.265,1.413,p0[hood,1]))
     p[hood, 2] = p0[hood,2] * .87 - .008
+    if has_hood:
+        relaxed_hood(p, p0, hood, doc, prim, load)
     torso_sleeve = ~hood
     q = p0[torso_sleeve]
     near = nearest_skin(q, skin_tri)

@@ -32,6 +32,10 @@ The lab coat covers Top and Bottom. The lab dress already has a compatible fit. 
 
 For additional outer items, declare `covers_slots` and a visibility `priority`. Supply a fitted scene in the underlayer's `layered_scenes` for the specific outer item, or list the underlayer in the outer item's `keeps_visible` only if its existing mesh is already fitted. The variant replaces the legacy render channel while the outer item is on.
 
+### Default clipping hierarchy
+
+Outerwear resolves ahead of armor and accessories, then clothing, then base layers. Opaque **Top** and **Bottom** pieces hide their matching underwear by default, without unequipping it. Remove the opaque item to reveal the original selection again. Set `reveals_slots` on garments with intentional openings. The hierarchy alone does not erase partially exposed layers: shoes do not hide socks, and the open coat displays approved underlayers normally. The documented coat coverage rule still handles unfitted tops and bottoms.
+
 ### Slot behavior
 
 - **Occupied by** means one garment uses multiple slots. Both rows show the same equipped item's details. Replacing any occupied slot names the displaced garment and all its slots.

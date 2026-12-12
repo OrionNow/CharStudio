@@ -62,7 +62,7 @@ func _run() -> void:
 	inv.confirm.hide()
 	profile = female.stage.body.get_profile()
 	check(e.equipped.size() == 6 and profile.top_over == 7 and profile.bottom_over == 4
-		and profile.feet_under == 3 and profile.feet_over == 4 and profile.bottom_under == 3
+		and profile.feet_under == 3 and profile.feet_over == 4 and profile.bottom_under == 0
 		and profile.head_under == 0 and profile.hands_under == 0 and e.owner_of("coat").is_empty(),
 		"Casual Hoodie equips its six pieces and clears unrelated lab clothing")
 	check("Hidden by: Casual hoodie" in inv.rows["underwear_top"].tooltip_text,
@@ -85,6 +85,13 @@ func _run() -> void:
 	check(inv.category == "current" and inv.empty.visible, "Current tab shows empty state")
 
 	# Coat layering uses independent fitted meshes, never the old one-mesh channel.
+	var striped := "legacy/female/bottom_under/3"
+	check(e.equip_outfit(e.CASUAL_ITEMS), "Equip the Casual Hoodie baseline before coat checks")
+	check(e.owner_of("underwear_bottom") == striped and e.hidden_by().get(striped) == "legacy/female/bottom_over/4",
+		"Default Bottom coverage hides striped underwear without unequipping it")
+	e.remove("bottom")
+	check(e.owner_of("underwear_bottom") == striped and female.stage.body.get_profile().bottom_under == 3,
+		"Removing the shorts restores the selected underwear")
 	var coat := "legacy/female/top_over/6"
 	var hoodie := "legacy/female/top_over/7"
 	var shorts := "legacy/female/bottom_over/4"
@@ -92,6 +99,10 @@ func _run() -> void:
 	var coated: Dictionary = e.visible_scene_items()
 	check(coated.has(hoodie) and coated.has(shorts) and female.equipment_meshes.size() == 2,
 		"Coat mounts both independently fitted underlayers")
+	check(e.hidden_by().get(striped) == shorts and not female.stage.body.equipped_meshes.has("bottom_under")
+		and female.stage.body.get_profile().feet_under == 3,
+		"Layered shorts still hide underwear but socks remain visible")
+
 	check(female.stage.body.get_profile().top_over == 6 and female.stage.body.get_profile().bottom_over == 0
 		and female.stage.body.equipped_meshes.has("top_over") and not female.stage.body.equipped_meshes.has("bottom_over"),
 		"Original full meshes do not render in addition to fitted ones")
@@ -115,6 +126,12 @@ func _run() -> void:
 	e.remove("coat")
 	check(e.owner_of("top") == "unfitted" and not e.hidden_by().has("unfitted"),
 		"An unapproved underlayer is restored after removing the coat")
+	e.restore(null)
+
+	e.catalog["flared_skirt"] = {"name": "Sample open skirt", "category": "current",
+		"slots": ["bottom"], "reveals_slots": ["underwear_bottom"]}
+	check(e.equip("flared_skirt") and e.hidden_by().is_empty(),
+		"Authored openings can opt out of the default occlusion")
 	e.restore(null)
 
 	# Test-only pieces exercise the rules without mapping any production outfit.

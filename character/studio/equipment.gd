@@ -11,6 +11,18 @@ const LABELS := {
 	"coat": "Coat", "top": "Top", "bottom": "Bottom", "hands": "Hands", "arms": "Arms",
 	"legs": "Legs", "shoes": "Shoes", "waist": "Waist", "socks": "Socks", "underwear_top": "Underwear Top", "underwear_bottom": "Underwear Bottom",
 }
+# Higher layers resolve first. Order alone does not hide another garment:
+# partial coverage (e.g. shoes over socks) still depends on the item fit.
+const SLOT_DEPTH := {
+	"underwear_top": 0, "underwear_bottom": 0, "socks": 0,
+	"top": 20, "bottom": 20, "face": 20, "eyewear": 20, "ears": 20,
+	"shoes": 40, "hands": 40, "arms": 40, "legs": 40, "waist": 40,
+	"hat": 40, "back": 40, "shoulders": 60, "chest_armor": 60,
+	"helmet": 80, "coat": 80, "cloak": 100,
+}
+const DEFAULT_OPAQUE_COVER := {
+	"top": ["underwear_top"], "bottom": ["underwear_bottom"],
+}
 # Add verified mappings here (keyed by the archived catalog ID). Do not infer slots
 # from a legacy layer: a single old layer contains several different garment types.
 const LAB_ITEMS := ["legacy/female/head_under/2", "legacy/female/top_over/6",
@@ -21,7 +33,6 @@ const CASUAL_ITEMS := ["legacy/female/top_over/7", "legacy/female/bottom_over/4"
 	"legacy/female/top_under/4", "legacy/female/bottom_under/3"]
 const LEGACY_MAPPINGS := {
 	"legacy/female/top_over/7": {"slots": ["top"],
-		"hide_items": ["legacy/female/top_under/4"], "priority": 10,
 		"layered_scenes": {"legacy/female/top_over/6": preload("res://character/assets/w115_casual_hoodie_under_lab.gltf")}},
 	"legacy/female/bottom_over/4": {"slots": ["bottom"],
 		"layered_scenes": {"legacy/female/top_over/6": preload("res://character/assets/w115_casual_shorts_under_lab.gltf")}},
@@ -32,8 +43,7 @@ const LEGACY_MAPPINGS := {
 	"legacy/female/head_under/2": {"slots": ["eyewear"]},
 	"legacy/female/top_over/6": {"slots": ["coat"], "priority": 20,
 		"covers_slots": ["top", "bottom"], "keeps_visible": ["legacy/female/bottom_over/3"]},
-	"legacy/female/bottom_over/3": {"slots": ["top", "bottom"],
-		"hides": ["underwear_top", "underwear_bottom"], "priority": 10},
+	"legacy/female/bottom_over/3": {"slots": ["top", "bottom"]},
 	"legacy/female/feet_under/2": {"slots": ["socks"]},
 	"legacy/female/feet_over/3": {"slots": ["shoes"]},
 	"legacy/female/hands_under/1": {"slots": ["hands"]},
@@ -44,7 +54,8 @@ const LEGACY_MAPPINGS := {
 # Define new pieces by a stable ID, name, body ("female" or "male"), slots,
 # and either a fitted PackedScene (scene) or a legacy render-channel dictionary.
 # Optional hides contains slot keys; hide_items contains specific catalog IDs.
-# Priority orders visibility (higher first, e.g. a closed helmet above glasses).
+# Priority breaks ties among items on the same layer. Use reveals_slots to
+# opt out of default opaque coverage for a deliberately exposed base garment.
 const DEFAULT_ITEMS := ["legacy/female/top_under/1", "legacy/female/bottom_under/1", "legacy/male/bottom_under/1"]
 const CURRENT_ITEMS := {}
 
@@ -189,9 +200,19 @@ func restore(saves: Variant) -> void:
 			equipped.append(id)
 	changed.emit()
 
+func _layer_depth(id: String) -> int:
+	var depth := 0
+	for slot: String in _slots(id):
+		depth = maxi(depth, int(SLOT_DEPTH.get(slot, 20)))
+	return depth
+
 func hidden_by() -> Dictionary:
 	var sorted := equipped.duplicate()
 	sorted.sort_custom(func(a: String, b: String) -> bool:
+		var la := _layer_depth(a)
+		var lb := _layer_depth(b)
+		if la != lb:
+			return la > lb
 		var pa := int(entry(a).get("priority", 0))
 		var pb := int(entry(b).get("priority", 0))
 		return pa > pb if pa != pb else a < b)
@@ -205,6 +226,10 @@ func hidden_by() -> Dictionary:
 		var targets: Array = outer.get("hide_items", []).duplicate()
 		for slot: String in outer.get("hides", []):
 			targets.append(owner_of(slot))
+		for occupied: String in _slots(id):
+			for slot: String in DEFAULT_OPAQUE_COVER.get(occupied, []):
+				if slot not in outer.get("reveals_slots", []):
+					targets.append(owner_of(slot))
 		# Covered slots need an approved fit to draw under this outer item.
 		# A mapped fit may be a dedicated scene or a verified native deformation.
 		for slot: String in outer.get("covers_slots", []):
