@@ -1,6 +1,6 @@
 extends SceneTree
 ## Export posed creator meshes for the five-view armor fit audit.
-## Run with -- OUTPUT.json [quick|catalogue] after importing the project.
+## Run with -- OUTPUT.json [quick|catalogue|chest-only] after importing the project.
 const Fit = preload("res://character/studio/armor_layer_fit.gd")
 const Equipment = preload("res://character/studio/equipment.gd")
 var errors := 0
@@ -12,12 +12,12 @@ func _initialize() -> void:
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.is_empty():
-		printerr("Usage: -- output.json [quick|catalogue]")
+		printerr("Usage: -- output.json [quick|catalogue|chest-only]")
 		quit(2)
 		return
 	for sex: String in ["female", "male"]:
 		var before := capture.size()
-		await _base(sex, args.has("quick"), args.has("catalogue"))
+		await _base(sex, args.has("quick"), args.has("catalogue"), args.has("chest-only"))
 		if capture.size() == before:
 			push_error(sex + ": no armor fit samples were captured")
 			errors += 1
@@ -33,7 +33,7 @@ func _run() -> void:
 	print("Sampled %d creator loadout/pose combinations (%d mount errors)." % [capture.size(), errors])
 	quit(1 if errors else 0)
 
-func _base(sex: String, quick: bool, catalogue: bool) -> void:
+func _base(sex: String, quick: bool, catalogue: bool, chest_only: bool) -> void:
 	var male := sex == "male"
 	var editor = load("res://character/studio/%s.tscn" % ("male_creator" if male else "creator")).instantiate()
 	root.add_child(editor)
@@ -95,6 +95,17 @@ func _base(sex: String, quick: bool, catalogue: bool) -> void:
 					return Fit.OVER.get(slot,[]).any(func(zone: String) -> bool: return zone in armor_slots))
 				if layers:
 					cases["catalogue " + armor + " / " + garment] = [armor,garment]
+	if chest_only:
+		cases.clear()
+		var layers := [
+			"current/flight_crew/%s/top"%sex, "current/field_technician/%s/top"%sex,
+			"current/red_lens_armor/%s/top"%sex]
+		if not male:
+			layers.append("legacy/female/top_under/5")
+		for top: String in layers:
+			cases["Sleeves baseline / " + top] = [top]
+			for name: String in ["flight_crew","cloaked_operator","red_lens_armor"]:
+				cases["Chest only " + name + " / " + top] = [top,"current/%s/%s/chest_armor"%[name,sex]]
 	for label: String in cases:
 		if not eq.equip_outfit(cases[label]):
 			errors += 1
@@ -108,6 +119,10 @@ func _base(sex: String, quick: bool, catalogue: bool) -> void:
 			body.apply_profile(profiles[fit])
 			Fit.apply(body, eq, editor.equipment_meshes)
 			var grouped := Fit._find_items(body, eq, editor.equipment_meshes)
+			if label.begins_with("Chest only "):
+				var top: Node3D = grouped.get("top",grouped.get("underwear_top"))
+				if top != null:
+					_check_sleeves(top,body,"%s / %s / %s"%[sex,label,fit])
 			var meshes := {}
 			for slot: String in grouped:
 				if slot not in ["chest_armor", "shoulders", "arms", "legs", "top", "bottom", "coat", "face", "underwear_top", "underwear_bottom"]:
@@ -129,6 +144,20 @@ func _base(sex: String, quick: bool, catalogue: bool) -> void:
 			capture.append({"base": sex, "case": label, "fit": fit, "items": cases[label], "meshes": meshes})
 	editor.queue_free()
 	await process_frame
+
+func _check_sleeves(node: Node3D, body: PSXFemaleBody, label: String) -> void:
+	var rails := Fit._rails(body)
+	for part: MeshInstance3D in Fit._meshes(node):
+		if not part.visible or not part.mesh is ArrayMesh:
+			continue
+		for surface in part.mesh.get_surface_count():
+			var authored := Fit._pose_points(part,body,true,surface)
+			var fitted := Fit._pose_points(part,body,false,surface)
+			for i in mini(authored.size(),fitted.size()):
+				if Fit._on_sleeve(authored[i],rails) and authored[i].distance_squared_to(fitted[i])>.00000025:
+					errors += 1
+					push_error(label+": torso-only armor moved an uncovered sleeve vertex")
+					return
 
 func _parts(node: Node3D, body: PSXFemaleBody) -> Array:
 	var result := []

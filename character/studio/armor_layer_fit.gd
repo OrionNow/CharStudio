@@ -289,6 +289,13 @@ static func _tuck(point: Vector3, shell: CollisionSurface, zone: String, rails: 
 	var need := clampf(margin-surface,0.,max_depth)
 	return -dir*need
 
+static func _on_sleeve(p: Vector3, rails: Dictionary) -> bool:
+	if absf(p.x)<.149:
+		return false
+	var side := 1 if p.x>=0. else -1
+	var arm := _closest(p,rails.get("arm%d"%side,PackedVector3Array()),Vector3(side*.20,p.y,p.z))
+	return absf(p.x)>=absf(arm.x)-.056 and p.distance_squared_to(arm)<.011025
+
 static func _largest_tuck(p: Vector3, slots: Array, shells: Dictionary, rails: Dictionary) -> Vector3:
 	var best := Vector3.ZERO
 	for zone: String in slots:
@@ -296,6 +303,10 @@ static func _largest_tuck(p: Vector3, slots: Array, shells: Dictionary, rails: D
 			continue
 		var shell: CollisionSurface = shells[zone]
 		if not shell.bounds.grow(.082).has_point(p):
+			continue
+		if zone == "chest_armor" and _on_sleeve(p,rails):
+			# The torso ray crosses the arm in a close idle pose. Its hit
+			# on a chest rig is not plate coverage of the sleeve.
 			continue
 		if zone == "arms":
 			# A close-hanging forearm can touch the jacket hem in the idle
@@ -369,13 +380,16 @@ static func _within_skin(point: Vector3, delta: Vector3, skin: CollisionSurface,
 # Hidden plate interiors may still overlap the skin by the small tuck margin.
 static func _fabric_face_guard(p: PackedVector3Array, rest: PackedVector3Array,
 		tris: PackedInt32Array, delta: PackedVector3Array, direct: PackedVector3Array,
-		skin: CollisionSurface, shells: Dictionary, slots: Array) -> void:
+		skin: CollisionSurface, shells: Dictionary, slots: Array, rails: Dictionary = {}) -> void:
 	var safety := {}
+	var upper := slots != ["legs"]
 	for f in range(0,tris.size(),3):
 		var a := tris[f]
 		var b := tris[f+1]
 		var c := tris[f+2]
 		if maxf(delta[a].length_squared(),maxf(delta[b].length_squared(),delta[c].length_squared())) < .000009:
+			continue
+		if upper and maxf(absf(p[a].x),maxf(absf(p[b].x),absf(p[c].x)))<.142:
 			continue
 		var scale := 1.
 		for j in 4:
@@ -385,13 +399,47 @@ static func _fabric_face_guard(p: PackedVector3Array, rest: PackedVector3Array,
 			if length < .0025:
 				continue
 			var center := p[a]*w.x+p[b]*w.y+p[c]*w.z
-			var safe := _within_skin(center,step,skin,shells,slots)
-			scale = minf(scale, minf(1.,(safe.length()+.001)/length))
+			var safe_length := length
+			if upper:
+				if absf(center.x)<.142:
+					continue
+				# The added guard is for sleeves, not the torso. In an A-pose
+				# follow the live upper arm outwards rather than spreading a
+				# fabric adjustment across the chest and its narrow straps.
+				var side := 1 if center.x>=0. else -1
+				var arm := _closest(center,rails.get("arm%d"%side,PackedVector3Array()),Vector3(side*.20,center.y,center.z))
+				if absf(center.x)<absf(arm.x)-.063 or center.distance_squared_to(arm)>.0144:
+					continue
+				var depth := skin.boundary(center,-step/length,.008,.10,"")
+				if not is_finite(depth):
+					continue
+				safe_length = maxf(0.,-depth-FABRIC_ABOVE_SKIN)
+				if safe_length+.001>=length:
+					continue
+				# Do not let an already-covered sample ease the tuck. The
+				# sleeve correction is for exposed fabric outside plate faces.
+				var at := center+step
+				var covered := false
+				for zone: String in slots:
+					var shell: CollisionSurface = shells.get(zone)
+					if shell != null and shell.bounds.grow(.03).has_point(at):
+						var hit := shell.boundary(at,_ray(at,zone,rails),.032,.008,zone)
+						if is_finite(hit):
+							covered = true
+							break
+				if covered:
+					continue
+			else:
+				safe_length = _within_skin(center,step,skin,shells,slots).length()
+			scale = minf(scale,minf(1.,(safe_length+.001)/length))
 		if scale < 1.:
 			for i: int in [a,b,c]:
-				# The guard is for unarmored edges reached by interpolation,
-				# not for vertices directly in the path of a plate.
+				# A sleeve triangle can span the edge of a shoulder plate.
+				# Its plate-facing corner still controls part of the exposed
+				# triangle, so limit its pull too when that face crosses skin.
 				var edge := 1.-smoothstep(.001,.008,direct[i].length())
+				if upper:
+					edge = lerpf(.4,1.,edge)
 				if edge > .001:
 					var k := Vector3i((rest[i]*40000.).round())
 					safety[k] = minf(safety.get(k,1.),lerpf(1.,scale,edge))
@@ -423,6 +471,7 @@ static func _fit(node: MeshInstance3D, body: PSXFemaleBody, shells: Dictionary,
 	fitted.set_blend_shape_mode(source.get_blend_shape_mode())
 	var body_to_mesh := (body.global_transform.affine_inverse()*node.global_transform).basis.inverse()
 	var changed := false
+	var torso_plate_only := not outer and shells.has("chest_armor") and not (shells.has("shoulders") or shells.has("arms"))
 	for surface in source.get_surface_count():
 		var arrays := source.surface_get_arrays(surface)
 		var p := _pose_points(node,body,true,surface)
@@ -460,6 +509,10 @@ static func _fit(node: MeshInstance3D, body: PSXFemaleBody, shells: Dictionary,
 				continue
 			var covered := int(delta[a].length_squared()>.000004)+int(delta[b].length_squared()>.000004)+int(delta[c].length_squared()>.000004)
 			for j: int in [a,b,c]:
+				# Do not propagate a chest-only face correction over the
+				# shared torso/sleeve seam onto the unarmored arm.
+				if torso_plate_only and _on_sleeve(p[j],rails):
+					continue
 				var strength := maxf(.25,1.-p[j].distance_to(center)*9.)
 				if covered>=2 and delta[j].length_squared()>.000004:
 					strength = maxf(.78,strength)
@@ -492,8 +545,8 @@ static func _fit(node: MeshInstance3D, body: PSXFemaleBody, shells: Dictionary,
 				welded[key] = delta[i]
 		for i in p.size():
 			delta[i] = welded.get(Vector3i((original[i]*40000.).round()),Vector3.ZERO)
-		if not outer and slots == ["legs"]:
-			_fabric_face_guard(p,original,tris,delta,direct,skin,shells,slots)
+		if not outer and (slots == ["legs"] or shells.has("shoulders") or shells.has("arms")):
+			_fabric_face_guard(p,original,tris,delta,direct,skin,shells,slots,rails)
 		var offsets := PackedVector3Array()
 		var verts := original.duplicate()
 		for i in p.size():

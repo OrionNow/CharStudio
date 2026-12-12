@@ -18,6 +18,7 @@ func check(ok: bool, label: String) -> void:
 
 func _run() -> void:
 	_synthetic_seating()
+	_synthetic_sleeve_face()
 	for base: String in ["female", "male"]:
 		await _base(base)
 	if not export_path.is_empty():
@@ -51,9 +52,29 @@ func _synthetic_seating() -> void:
 	var near_move := Fitter._seat_surface(near,near,tris,skin,"chest_armor",{},AIR)
 	check(near_move[0].is_zero_approx() and near_move[1].is_zero_approx() and near_move[2].is_zero_approx(),"A close plate is left alone")
 
-func _synthetic_skin(peak: float) -> RefCounted:
+func _synthetic_sleeve_face() -> void:
+	# The corners all clear the skin, but the exposed face crosses a
+	# convex upper-arm surface if nearby armor pulls the corners inward.
+	var sleeve := PackedVector3Array([
+		Vector3(.14,1.14,.15), Vector3(.26,1.14,.15), Vector3(.20,1.28,.15)])
+	var tris := PackedInt32Array([0,1,2])
+	var skin := _synthetic_skin(.147,.20)
+	var pull := Vector3(0.,0.,-.018)
+	var offset := PackedVector3Array([pull,pull,pull])
+	for corner in sleeve:
+		check(Fitter._within_skin(corner,pull,skin).is_equal_approx(pull),"A sleeve corner alone clears the skin")
+	Fitter._fabric_face_guard(sleeve,sleeve,tris,offset,
+		PackedVector3Array([pull,Vector3.ZERO,Vector3.ZERO]),skin,{},["shoulders","arms"])
+	check(offset[1].length()<pull.length()*.5 and offset[2].length()<pull.length()*.5,
+		"Exposed sleeve edges retain clearance across the face, not just at its corners")
+	check(offset[0].length()<pull.length() and offset[0].length()>offset[1].length(),
+		"The plate-facing edge also relaxes enough to protect the triangle it shares")
+
+func _synthetic_skin(peak: float, lateral: float = 0.) -> RefCounted:
 	var p := PackedVector3Array([Vector3(-.12,1.11,.08),Vector3(.12,1.11,.08),
 		Vector3(.12,1.33,.08),Vector3(-.12,1.33,.08),Vector3(0.,1.1866667,peak)])
+	for i in p.size():
+		p[i].x += lateral
 	var f := PackedInt32Array([0,1,4,1,2,4,2,3,4,3,0,4])
 	var n := PackedVector3Array()
 	n.resize(p.size())
